@@ -20,11 +20,11 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 40 }}>
-          Last updated: May 30, 2026
+          Last updated: December 29, 2026
         </p>
 
         <Section title="The short version">
-          <p>Your financial data lives on the server you (or the person who invited you) chose. We never see it, sell it, or share it. The only external service that receives any of your data is Anthropic — and only when you use AI features, only the financial context needed to generate your insights.</p>
+          <p>Your financial data lives on the server you (or the person who invited you) chose. We never see it, sell it, or share it. tracey does not use AI, and none of your financial data is sent to any outside service.</p>
         </Section>
 
         <Section title="What data we store">
@@ -48,20 +48,8 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="AI features (tracey thinks)">
-          <p>tracey uses AI to power three features. Each routes to a different provider depending on the task:</p>
-          <ul>
-            <li><strong>Dashboard insights ("tracey thinks")</strong> — a summary of your spending, income, and account data is sent to Google Gemini via OpenRouter. This includes aggregated category totals and your pay cycle, but never raw transaction notes or account numbers.</li>
-            <li><strong>Product & rewards lookup</strong> — your query is sent to DeepSeek via OpenRouter. No personal financial data is included.</li>
-            <li><strong>AI chat</strong> — messages are sent to Claude (Anthropic) directly, along with the financial context you ask it to consider.</li>
-          </ul>
-          <p>All AI requests are sent over HTTPS. None of the providers we use train on API request data by default. AI features are entirely optional — if you don't use them, none of your data is ever sent externally.</p>
-          <p>Relevant privacy policies: <a href="https://openrouter.ai/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>OpenRouter</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>Google</a> · <a href="https://www.anthropic.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>Anthropic</a></p>
-        </Section>
-
-        <Section title="PDF and CSV import">
-          <p>When you upload a bank statement PDF, tracey first attempts to extract the text locally on the server (no external service involved). If the PDF is a scanned image and text extraction fails, the file content is sent to Google Gemini via OpenRouter for parsing. The file is processed in memory and not stored after the response is returned.</p>
-          <p>CSVs are parsed entirely on the server — no external service is ever involved.</p>
+        <Section title="CSV import">
+          <p>CSVs are parsed entirely in your browser, then saved to your server — no external service is ever involved.</p>
         </Section>
 
         <Section title="Who controls your data">

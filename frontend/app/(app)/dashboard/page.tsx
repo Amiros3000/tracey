@@ -16,23 +16,7 @@ interface NetWorth     { total_assets: number; total_liabilities: number; net_wo
 interface IncomeSettings { pay_cycle: string; cycle_start_date: string; savings_target: number }
 interface RecurringItem  { id: number; type: string; amount: number; next_date: string }
 interface Summary      { total: number; by_category: Record<string, number> }
-interface Insight      { text: string; type: 'positive' | 'warning' | 'info' }
 
-const INSIGHT_CACHE_KEY = 'tracey_insights_cache'
-const INSIGHT_CACHE_TTL = 60 * 60 * 1000
-
-function getCachedInsights(): Insight[] | null {
-  try {
-    const raw = sessionStorage.getItem(INSIGHT_CACHE_KEY)
-    if (!raw) return null
-    const { ts, data } = JSON.parse(raw)
-    if (Date.now() - ts > INSIGHT_CACHE_TTL) return null
-    return data
-  } catch { return null }
-}
-function cacheInsights(i: Insight[]) {
-  try { sessionStorage.setItem(INSIGHT_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: i })) } catch {}
-}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -45,8 +29,6 @@ export default function DashboardPage() {
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
   const [netWorth, setNetWorth]             = useState<NetWorth | null>(null)
   const [nwHistory, setNwHistory]           = useState<{ date: string; net_worth: number }[]>([])
-  const [insights, setInsights]             = useState<Insight[] | null>(null)
-  const [insightsLoading, setInsightsLoading] = useState(false)
   const [hasAccounts, setHasAccounts]       = useState(false)
   const [upcomingBills, setUpcomingBills]   = useState(0)
   const [streak, setStreak]                 = useState<{ streak: number; today_logged: boolean } | null>(null)
@@ -107,17 +89,6 @@ export default function DashboardPage() {
     }
     load()
   }, [])
-
-  useEffect(() => {
-    if (loading) return
-    const cached = getCachedInsights()
-    if (cached) { setInsights(cached); return }
-    setInsightsLoading(true)
-    api.get<Insight[]>('/ai/insights')
-      .then(data => { setInsights(data); cacheInsights(data) })
-      .catch(() => setInsights([]))
-      .finally(() => setInsightsLoading(false))
-  }, [loading])
 
   const hasCycle        = !!(cycleSettings?.cycle_start_date)
   const hasTransactions = recentExpenses.length > 0 || incomeTotal > 0
@@ -339,33 +310,6 @@ export default function DashboardPage() {
     </div>
   ) : null
 
-  const TraceyThinks = (insightsLoading || (insights && insights.length > 0)) ? (
-    <div className="card">
-      <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
-        tracey thinks
-      </p>
-      {insightsLoading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {[82, 95, 68].map(w => <div key={w} className="shimmer" style={{ height: 13, width: `${w}%` }} />)}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {insights!.map((ins, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <div style={{
-                width: 6, height: 6, borderRadius: '50%', flexShrink: 0, marginTop: 6,
-                backgroundColor: ins.type === 'positive' ? 'var(--success)' : ins.type === 'warning' ? 'var(--warning)' : 'var(--border)',
-              }} />
-              <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--text-secondary)', fontWeight: 500 }}>
-                {ins.text}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  ) : null
-
   const CheckInCard = streak && streak.streak > 0 && !streak.today_logged && !checkedIn ? (
     <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -519,7 +463,6 @@ export default function DashboardPage() {
           {/* Right: supporting content */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {NetWorthCard}
-            {TraceyThinks}
             {CheckInCard}
           </div>
         </div>
@@ -528,7 +471,6 @@ export default function DashboardPage() {
           {SafeToSpend}
           {NetWorthCard}
           {ThisCycle}
-          {TraceyThinks}
           {Recent}
           {CheckInCard}
         </div>

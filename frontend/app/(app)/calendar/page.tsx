@@ -27,8 +27,6 @@ export default function CalendarPage() {
   const [loadingMonth, setLoadingMonth] = useState(false)
   const [loadingDay, setLoadingDay]   = useState(false)
   const [isDesktop, setIsDesktop]   = useState(false)
-  const [insight, setInsight]       = useState<string | null>(null)
-  const [loadingInsight, setLoadingInsight] = useState(false)
 
   useEffect(() => {
     const check = () => setIsDesktop(window.innerWidth >= 768)
@@ -71,7 +69,6 @@ export default function CalendarPage() {
   useEffect(() => {
     if (!selectedDay) return
     setLoadingDay(true)
-    setInsight(null)
     Promise.allSettled([
       api.get<TxExpense[]>(`/expenses?start_date=${selectedDay}&end_date=${selectedDay}&limit=50`),
       api.get<TxIncome[]>(`/income?start_date=${selectedDay}&end_date=${selectedDay}&limit=50`),
@@ -80,20 +77,6 @@ export default function CalendarPage() {
       setDayIncome(incRes.status  === 'fulfilled' ? incRes.value  : [])
     }).finally(() => setLoadingDay(false))
   }, [selectedDay])
-
-  async function getInsight() {
-    if (!selectedDay || loadingInsight) return
-    setLoadingInsight(true)
-    try {
-      // Build a simple summary prompt and call the insights endpoint
-      const res = await api.post<{ insight: string }>('/ai/day-insight', { date: selectedDay })
-      setInsight(res.insight)
-    } catch {
-      setInsight('Unable to generate insight right now.')
-    } finally {
-      setLoadingInsight(false)
-    }
-  }
 
   function prevMonth() {
     if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1) }
@@ -200,30 +183,6 @@ export default function CalendarPage() {
             )}
           </div>
 
-          {/* tracey insight for this day */}
-          {!insight ? (
-            <button
-              onClick={getInsight}
-              disabled={loadingInsight}
-              style={{
-                marginTop: 8, padding: '10px 14px', borderRadius: 10, border: '1.5px solid var(--border)',
-                backgroundColor: 'var(--card)', cursor: 'pointer', fontFamily: 'Nunito, sans-serif',
-                fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)',
-                display: 'flex', alignItems: 'center', gap: 8,
-              }}
-            >
-              {loadingInsight ? (
-                <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> Getting insight…</>
-              ) : (
-                <><span>✦</span> Ask tracey about this day</>
-              )}
-            </button>
-          ) : (
-            <div style={{ marginTop: 8, padding: '12px 14px', borderRadius: 10, backgroundColor: 'var(--primary-light-bg)', border: '1px solid var(--primary)' }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>✦ tracey thinks</p>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{insight}</p>
-            </div>
-          )}
         </div>
       )}
     </div>

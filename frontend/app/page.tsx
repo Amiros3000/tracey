@@ -26,7 +26,7 @@ const FEATURES = [
       </svg>
     ),
     title: 'No bank connections',
-    desc: 'Upload a PDF or CSV from your bank. You control what enters the app.',
+    desc: 'Upload a CSV from your bank. You control what enters the app.',
   },
   {
     icon: (
@@ -44,8 +44,8 @@ const FEATURES = [
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="var(--primary)" strokeWidth="2" strokeLinejoin="round" />
       </svg>
     ),
-    title: 'tracey thinks',
-    desc: 'AI-powered insights pushed to your dashboard — no prompting required.',
+    title: 'No AI, no data sharing',
+    desc: 'Every number comes from plain math on your own data. Nothing is sent to an AI service.',
   },
 ]
 
@@ -167,21 +167,6 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
-          {/* Mock insights */}
-          <div style={{ padding: '16px 20px' }}>
-            <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
-              tracey thinks
-            </p>
-            {[
-              { icon: '↑', text: "You're on track — spending 12% less than last cycle.", color: 'var(--success)' },
-              { icon: '!', text: 'Eating out is up $80 this week. Your biggest category.', color: 'var(--warning)' },
-            ].map((ins, i) => (
-              <div key={i} style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
-                <span style={{ fontSize: 13, color: ins.color, flexShrink: 0, marginTop: 1 }}>{ins.icon}</span>
-                <p style={{ fontSize: 12, color: ins.color, fontWeight: 600, lineHeight: 1.5 }}>{ins.text}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
@@ -278,7 +263,7 @@ export default function LandingPage() {
             <div>
               <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12 }}>Features</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {['Safe-to-spend', 'Bill tracking', 'Rewards', 'AI insights', 'Savings goals'].map(f => (
+                {['Safe-to-spend', 'Bill tracking', 'Rewards', 'Savings goals'].map(f => (
                   <span key={f} style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{f}</span>
                 ))}
               </div>

@@ -178,7 +178,7 @@ export default function OnboardingPage() {
                         </svg>
                       ),
                       title: 'Import from any bank',
-                      desc: 'Upload CSV or PDF statements. No account linking required.',
+                      desc: 'Upload CSV statements. No account linking required.',
                     },
                     {
                       icon: (

@@ -2,14 +2,14 @@
 
 ## What this is
 Full personal finance platform. Expense tracking, multi-bank account management,
-loan tracking (including OSAP), reward points/cashback optimization, AI-powered
-insights, net worth dashboard, calendar history, savings goals. Serious daily-use tool, not a demo.
+loan tracking (including OSAP), reward points/cashback tracking,
+net worth dashboard, calendar history, savings goals. Serious daily-use tool, not a demo.
 
 ## Core philosophy
 - User controls privacy — share as much or little as they want
-- App never connects to banks directly — CSV/PDF import only
+- App never connects to banks directly — CSV import only
 - All estimates clearly labeled, user can override anything
-- AI gives advice based on real personal numbers, not generic tips
+- No AI: every number comes from deterministic math on the user's own data; nothing is sent to an AI service
 - No social features, no budget envelopes, no investing — stay focused
 
 ## Brand
@@ -50,7 +50,6 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 ### Pages not in main nav (accessible via URL)
 - `/log` — Transaction logging (expense/income), reached via FAB or direct link
 - `/loans` — Loans & Debt view: filters accounts of type loan/line_of_credit, shows payoff estimates, OSAP notes
-- `/ai` — Full-screen AI chat (Claude Sonnet), accessed via direct URL (not in sidebar)
 
 ### Auth & public pages
 - `/` — Landing page (marketing); redirects to /dashboard if logged in
@@ -70,8 +69,7 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 - SQLite with SQLCipher (encrypted at rest), check_same_thread=False on connection
 - JWT auth: 15min access tokens, 7-day refresh tokens stored hashed in DB
 - All route handlers are `def` (not `async def`) — avoids SQLCipher thread mismatch
-- CSV/PDF import: PDF text extracted locally with pdfplumber (free), sent as text to Gemini 2.5 Flash via OpenRouter (max_tokens=8192); scanned/image PDFs fall back to Claude native PDF. JSON extracted from anywhere in model response using regex (not just start of string) — handles thinking-model preamble.
-- AI model routing: insights + product lookup + day-insight → OpenRouter (Gemini 2.5 Flash); chat → Claude Sonnet 4.6 direct; PDF → pdfplumber + OpenRouter (Claude fallback)
+- Import is CSV only, parsed in the browser (PapaParse) and saved via POST /expenses/batch. PDF import and all AI routes were removed (no OpenRouter/Anthropic calls anywhere).
 - Safe-to-spend = (income − spent − upcoming_bills_this_cycle − savings_target) ÷ days remaining. Shows breakdown line "X bills · Y savings reserved" when deductions are active.
 - Savings target: stored as `savings_target` key in settings table, returned by GET /income/settings, updated via PUT /income/settings/savings_target
 - Streak tracking: GET /expenses/streak counts consecutive days using DATE(created_at) — NOT the expense date field, so CSV imports don't inflate the streak. POST /expenses/check-in keeps streak alive on zero-expense days.
@@ -81,8 +79,8 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 ## Key decisions — Frontend
 - Log page: mobile scrolls naturally (no fixed height), desktop two-column fixed height. Date navigation (← day →), tap date label to open native date picker (showPicker()), category grid (4-col emoji grid), two-column desktop layout.
 - Amount input: monospace, inputMode="none" on mobile (prevents device keyboard), inputMode="decimal" on desktop; numpad handles mobile, keyboard handles desktop
-- Dashboard: two-column desktop layout (left: safe-to-spend + this cycle + recent; right: net worth + tracey thinks + check-in); streak counter in header (🔥 = logged today, 💤 = at risk); gear icon for Settings (mobile only). Safe-to-spend card shows deduction breakdown when upcoming bills or savings target > 0.
-- Import: CSV file stored in state (not ref) to survive re-renders. Dates normalized from MM/DD/YYYY → YYYY-MM-DD. Inline error messages (no alerts). Account not created if PDF has 0 transactions.
+- Dashboard: two-column desktop layout (left: safe-to-spend + this cycle + recent; right: net worth + check-in); streak counter in header (🔥 = logged today, 💤 = at risk); gear icon for Settings (mobile only). Safe-to-spend card shows deduction breakdown when upcoming bills or savings target > 0.
+- Import: CSV file stored in state (not ref) to survive re-renders. Dates normalized from MM/DD/YYYY → YYYY-MM-DD. Inline error messages (no alerts).
 - Page first-time tips: useTip() hook (lib/tips.ts), localStorage key per page, dismissible × banner on Accounts, Spending, Bills, Rewards
 - PIN login: tab switcher on login page; defaults to PIN tab if localStorage.tracey_has_pin is set
 - Email banner: dismissible × (localStorage key tracey_email_dismissed)
@@ -96,12 +94,11 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 ## Current backend routes
 auth_routes: register, login, pin-login, refresh, logout, change-password, change-pin, change-email, change-username, resend-verification, verify-email, me, data (DELETE all)
 accounts: CRUD (including DELETE /{id}), balance update, balance history, net-worth, net-worth/history
-expenses: list, summary, create, batch, parse-pdf (PDF import), streak, check-in, /{id} CRUD
+expenses: list, summary, create, batch, streak, check-in, /{id} CRUD
 income: list, summary, create, sources, settings (pay_cycle/cycle_start_date/savings_target), /{id} CRUD
 recurring: CRUD, upcoming (supports end_date param), summary, mark-paid
 rewards: CRUD, estimate, summary
 goals: list, create, /{id} PATCH, /{id} DELETE
-ai: insights (dashboard), day-insight (calendar), lookup (product), chat
 
 ## Commands
 Backend:  cd backend && source venv/bin/activate && uvicorn main:app --reload --port 8000
@@ -116,8 +113,6 @@ backend/.env:
   DATABASE_PATH=       (defaults to tracey.db)
   ALLOWED_ORIGINS=     (comma-separated; also allow_origin_regex covers *.vercel.app)
   FRONTEND_URL=        (used in verification emails — set to production URL)
-  OPENROUTER_API_KEY=  (required: insights, day-insight, product lookup, PDF parsing)
-  ANTHROPIC_API_KEY=   (AI chat + fallback for scanned/image PDFs)
   RESEND_API_KEY=      (email verification)
   FROM_EMAIL=          (e.g. "tracey <noreply@yourdomain.com>")
   RATE_LIMIT_PER_MINUTE= (default 200)
@@ -154,8 +149,13 @@ Backend  → Hetzner VPS (5.161.70.14), user: amir, PM2 process: tracey-api
   - Landing footer: expanded 4-column layout
   - Version bumped to v2.0
 
+- Phase 6 (in progress) Rework: simpler, algorithm-driven, no AI
+  - Done: removed all AI features (insights, day-insight, chat, rewards lookup) and PDF import
+  - Next: goals drive safe-to-spend (per-cycle reserve from target amount/date), rule-based insights, simpler navigation
+
 ## Known gaps / next ideas
+- Goals are not connected to safe-to-spend (manual savings_target only)
+- Rewards profiles: rates entered by hand (no lookup)
 - `/loans` page is hidden (no nav link) — could surface from Accounts page
-- `/ai` chat page is hidden — could link from dashboard "tracey thinks" section
 - Safe-to-spend `isOverBudget` only checks spent > income, doesn't account for bills/savings reservations tipping safePerDay to 0
 - Onboarding can't be re-triggered from settings

@@ -20,7 +20,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 40 }}>
-          Last updated: May 30, 2026
+          Last updated: December 29, 2026
         </p>
 
         <Section title="Agreement">
@@ -28,12 +28,12 @@ export default function TermsPage() {
         </Section>
 
         <Section title="What tracey is">
-          <p>tracey is a personal finance tracking tool. It helps you log expenses, track income, manage account balances, and get AI-generated insights about your spending — all stored on a self-hosted server.</p>
+          <p>tracey is a personal finance tracking tool. It helps you log expenses, track income, manage account balances, and work toward savings goals — all stored on a self-hosted server.</p>
           <p>tracey is a tool to help you understand your money. It is not a bank, a financial institution, an investment advisor, or a licensed financial planner.</p>
         </Section>
 
         <Section title="Not financial advice">
-          <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Nothing in tracey — including "tracey thinks" AI insights, safe-to-spend calculations, or any other feature — constitutes financial advice.</p>
+          <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Nothing in tracey — including safe-to-spend calculations, goal estimates, or any other feature — constitutes financial advice.</p>
           <p>All numbers, projections, and suggestions are estimates based on the data you enter. They are provided for informational purposes only. Always consult a qualified financial professional before making significant financial decisions.</p>
           <p>You are solely responsible for any financial decisions you make based on information shown in the app.</p>
         </Section>
@@ -59,13 +59,8 @@ export default function TermsPage() {
             <li>Attempt to access other users' data</li>
             <li>Reverse engineer, decompile, or attempt to extract the source code (beyond what is publicly licensed)</li>
             <li>Use the app in a way that could damage, disable, or impair the server it runs on</li>
-            <li>Upload malicious files or attempt to exploit the PDF/CSV import features</li>
+            <li>Upload malicious files or attempt to exploit the CSV import feature</li>
           </ul>
-        </Section>
-
-        <Section title="AI features">
-          <p>tracey's AI features are powered by third-party models: Google Gemini (dashboard insights and PDF parsing), DeepSeek (product and rewards lookup), and Claude by Anthropic (AI chat). These outputs may be inaccurate, incomplete, or outdated. We do not guarantee the accuracy of any AI-generated content and are not liable for decisions made based on it.</p>
-          <p>By using AI features, you acknowledge that relevant portions of your financial data are transmitted to these third-party services as described in our Privacy Policy.</p>
         </Section>
 
         <Section title="Disclaimer of warranties">

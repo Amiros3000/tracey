@@ -17,15 +17,7 @@ Summary (GET /expenses/summary):
   Returns total and per-category breakdown for the date range.
 """
 
-import base64
-import io
-import json
-import os
-
-import anthropic
-import pdfplumber
-from openai import OpenAI
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 from auth import get_current_user
 from database import get_db
@@ -181,131 +173,6 @@ def batch_create_expenses(
         for eid in created_ids
     ]
     return ExpenseBatchResponse(created=len(rows), expenses=rows)
-
-
-_PDF_PARSE_PROMPT = (
-    "Parse this bank statement. Return ONLY a JSON object — no other text:\n\n"
-    "{\n"
-    '  "account": {\n'
-    '    "institution": "TD Bank",\n'
-    '    "name": "TD Every Day Chequing",\n'
-    '    "type": "chequing",\n'
-    '    "last_four": "1234",\n'
-    '    "balance": 1234.56\n'
-    "  },\n"
-    '  "transactions": [\n'
-    '    {"date": "YYYY-MM-DD", "note": "merchant name", "amount": 12.34}\n'
-    "  ]\n"
-    "}\n\n"
-    "Rules:\n"
-    "- account.type: chequing, savings, credit_card, loan, line_of_credit, investment, or other\n"
-    "- account.balance: closing/current balance, or null if not shown\n"
-    "- account.last_four: last 4 digits of account/card number, or null\n"
-    "- transactions: only debits/withdrawals/purchases — skip deposits, credits, fees, balance rows\n"
-    "- amounts: positive numbers only\n"
-    "- dates: YYYY-MM-DD format"
-)
-
-
-def _extract_pdf_text(content: bytes) -> str:
-    """Extract text from a digital PDF using pdfplumber. Returns '' for scanned/image PDFs."""
-    try:
-        parts = []
-        with pdfplumber.open(io.BytesIO(content)) as pdf:
-            for page in pdf.pages:
-                # Tables first — bank statements are mostly tabular
-                tables = page.extract_tables()
-                if tables:
-                    for table in tables:
-                        for row in table:
-                            if row and any(cell for cell in row):
-                                parts.append(' | '.join(str(cell or '').strip() for cell in row))
-                # Plain text for headers, account info etc.
-                text = page.extract_text()
-                if text:
-                    parts.append(text)
-        return '\n'.join(parts)
-    except Exception:
-        return ''
-
-
-def _strip_json_fences(raw: str) -> str:
-    import re
-    # Find JSON inside code fences anywhere in the response
-    fence = re.search(r'```(?:json)?\s*(\{[\s\S]*?\})\s*```', raw, re.DOTALL)
-    if fence:
-        return fence.group(1).strip()
-    # Find first { ... } block if no fences
-    brace = re.search(r'\{[\s\S]*\}', raw, re.DOTALL)
-    if brace:
-        return brace.group(0).strip()
-    return raw.strip()
-
-
-@router.post("/parse-pdf")
-def parse_pdf_statement(
-    file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_user),
-):
-    content = file.file.read()
-
-    if not content.startswith(b"%PDF"):
-        raise HTTPException(status_code=400, detail="File must be a valid PDF")
-    if len(content) > 20 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="PDF too large (max 20 MB)")
-
-    extracted_text = _extract_pdf_text(content)
-
-    if len(extracted_text) >= 100:
-        # Digital PDF — extract text locally (free) then send text to cheap model
-        or_key = os.getenv("OPENROUTER_API_KEY")
-        if not or_key:
-            raise HTTPException(status_code=503, detail="AI parsing not configured")
-
-        client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=or_key)
-        response = client.chat.completions.create(
-            model="google/gemini-2.5-flash",
-            max_tokens=8192,
-            messages=[{
-                "role": "user",
-                "content": f"{_PDF_PARSE_PROMPT}\n\nBank statement text:\n{extracted_text[:12000]}",
-            }],
-        )
-        raw = response.choices[0].message.content.strip()
-    else:
-        # Scanned/image PDF — fall back to Claude with native PDF vision
-        api_key = os.getenv("ANTHROPIC_API_KEY")
-        if not api_key:
-            raise HTTPException(
-                status_code=503,
-                detail="Scanned PDF detected — requires ANTHROPIC_API_KEY in backend/.env",
-            )
-        pdf_b64 = base64.standard_b64encode(content).decode("utf-8")
-        claude = anthropic.Anthropic(api_key=api_key)
-        response = claude.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=4096,
-            messages=[{
-                "role": "user",
-                "content": [
-                    {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}},
-                    {"type": "text", "text": _PDF_PARSE_PROMPT},
-                ],
-            }],
-        )
-        raw = response.content[0].text.strip()
-
-    try:
-        parsed = json.loads(_strip_json_fences(raw))
-        if not isinstance(parsed, dict) or "transactions" not in parsed:
-            raise ValueError("unexpected shape")
-    except Exception:
-        raise HTTPException(status_code=500, detail="Could not parse statement — try a different PDF")
-
-    return {
-        "account": parsed.get("account"),
-        "transactions": parsed.get("transactions", []),
-    }
 
 
 @router.get("/streak")

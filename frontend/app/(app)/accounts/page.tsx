@@ -157,7 +157,7 @@ function AccountsPageInner() {
           <div style={{ flex: 1 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>Your accounts, your way</p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              Add your bank accounts, credit cards, and loans to track your net worth. Use <strong>Import</strong> to pull in transactions from a CSV or PDF statement.
+              Add your bank accounts, credit cards, and loans to track your net worth. Use <strong>Import</strong> to pull in transactions from a CSV statement.
             </p>
           </div>
           <button onClick={dismissTip} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, padding: 0, flexShrink: 0 }}>×</button>
@@ -465,64 +465,13 @@ function CSVImport({ onDone }: { onDone?: () => void }) {
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.name.toLowerCase().endsWith('.pdf')) { setFileType('pdf'); handlePDF(file) }
-    else { setFileType('csv'); setCsvFile(file); handleCSV(file) }
-  }
-
-  async function handlePDF(file: File) {
-    setParsing(true)
-    setImportError('')
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/expenses/parse-pdf`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        setImportError(err.detail || 'Failed to parse PDF. Try a shorter statement or use CSV export instead.')
-        setStep('upload')
-        return
-      }
-      const data = await res.json()
-      const mapped = (data.transactions as { date: string; note: string; amount: number }[])
-        .filter(t => t.amount > 0)
-        .map(t => ({ date: t.date, note: t.note, amount: String(t.amount), category: guessCategory(t.note) }))
-
-      if (mapped.length === 0) {
-        setImportError('No transactions found in this PDF. Try a different date range or use CSV export instead.')
-        setStep('upload')
-        return
-      }
-
-      setRows(mapped)
-
-      if (data.account) {
-        setDetectedAccount(data.account)
-        setNewAcctName(data.account.name || data.account.institution || '')
-        setNewAcctType(data.account.type || 'chequing')
-        setNewAcctBalance(data.account.balance != null ? String(data.account.balance) : '')
-        const accts = await api.get<ExistingAccount[]>('/accounts').catch(() => [])
-        setExistingAccounts(accts)
-        const match = accts.find(a =>
-          a.institution?.toLowerCase().includes(data.account.institution?.toLowerCase() || '') ||
-          a.name.toLowerCase().includes(data.account.institution?.toLowerCase() || '')
-        )
-        if (match) { setAccountAction('link'); setSelectedAccountId(match.id) }
-        else { setAccountAction('create') }
-        setStep('account')
-      } else {
-        setStep('review')
-      }
-    } catch {
-      setImportError('Failed to parse PDF — make sure the backend is running.')
-      setStep('upload')
-    } finally {
-      setParsing(false)
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setImportError('Only CSV files are supported. Export your statement as CSV from your bank.')
+      if (fileRef.current) fileRef.current.value = ''
+      return
     }
+    setImportError('')
+    setFileType('csv'); setCsvFile(file); handleCSV(file)
   }
 
   async function confirmAccount() {
@@ -611,7 +560,7 @@ function CSVImport({ onDone }: { onDone?: () => void }) {
   return (
     <div>
       <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
-        Upload a CSV or PDF bank statement. Works with any Canadian bank.
+        Upload a CSV statement exported from your bank. Works with any Canadian bank.
       </p>
 
       {importError && (
@@ -622,11 +571,11 @@ function CSVImport({ onDone }: { onDone?: () => void }) {
 
       {step === 'upload' && (
         <div>
-          <input ref={fileRef} type="file" accept=".csv,.pdf" onChange={handleFile} style={{ display: 'none' }} />
+          <input ref={fileRef} type="file" accept=".csv" onChange={handleFile} style={{ display: 'none' }} />
           {parsing ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0' }}>
               <div className="spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Reading statement with AI…</p>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Reading statement…</p>
             </div>
           ) : (
             <button className="btn-ghost" onClick={() => fileRef.current?.click()} style={{ fontSize: 14 }}>

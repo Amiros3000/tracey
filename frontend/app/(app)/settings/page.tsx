@@ -333,7 +333,6 @@ export default function SettingsPage() {
             { icon: '🔒', label: 'All data stored locally on your server' },
             { icon: '🚫', label: 'No bank connections — CSV import only' },
             { icon: '🔐', label: 'Database encrypted with SQLCipher' },
-            { icon: '✨', label: 'AI receives only what you choose to share' },
           ].map(item => (
             <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 16 }}>{item.icon}</span>

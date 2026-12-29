@@ -89,7 +89,7 @@ export default function RewardsPage() {
           <div style={{ flex: 1 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>Maximize every dollar you spend</p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              Link your credit cards and tracey estimates your points/cashback earned based on your spending. Use AI lookup to find the best card for each category.
+              Link your credit cards and tracey estimates your points/cashback earned based on your spending.
             </p>
           </div>
           <button onClick={dismissTip} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, padding: 0, flexShrink: 0 }}>×</button>
@@ -225,25 +225,8 @@ function AddRewardModal({ cards, onClose }: { cards: Account[]; onClose: () => v
   const [bonusRates, setBonusRates] = useState('')
   const [pointValue, setPointValue] = useState('1')
   const [knownBal, setKnownBal]   = useState('0')
-  const [looking, setLooking]     = useState(false)
   const [saving, setSaving]       = useState(false)
   const [error, setError]         = useState('')
-  const [lookupName, setLookupName] = useState('')
-
-  async function lookupProduct() {
-    if (!lookupName.trim()) return
-    setLooking(true)
-    try {
-      const result = await api.post<any>('/ai/lookup', { product_name: lookupName, product_type: 'credit_card' })
-      if (result.program_name) setProg(result.program_name)
-      if (result.reward_type)  setType(result.reward_type)
-      if (result.base_earn_rate != null) setBaseRate(String(result.base_earn_rate))
-      if (result.bonus_rates)  setBonusRates(JSON.stringify(result.bonus_rates, null, 2))
-    } catch {
-      setError('Lookup failed')
-    }
-    setLooking(false)
-  }
 
   async function handleSave() {
     if (!accountId || !programName.trim()) { setError('Select a card and enter program name'); return }
@@ -282,18 +265,6 @@ function AddRewardModal({ cards, onClose }: { cards: Account[]; onClose: () => v
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="modal-sheet" style={{ padding: '24px 20px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>Add rewards profile</h3>
-
-        {/* AI lookup */}
-        <div style={{ backgroundColor: 'var(--primary-light-bg)', borderRadius: 12, padding: '12px 14px' }}>
-          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)', marginBottom: 8 }}>✨ Look up with AI</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input type="text" value={lookupName} onChange={e => setLookupName(e.target.value)} placeholder="e.g. Scotiabank Gold Amex" style={{ flex: 1, fontSize: 14 }} />
-            <button onClick={lookupProduct} disabled={looking || !lookupName.trim()}
-              style={{ padding: '10px 14px', borderRadius: 10, border: 'none', backgroundColor: 'var(--primary)', color: 'white', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'Nunito, sans-serif', whiteSpace: 'nowrap' }}>
-              {looking ? '…' : 'Look up'}
-            </button>
-          </div>
-        </div>
 
         <select value={accountId} onChange={e => setAccountId(Number(e.target.value))}>
           <option value="">Select card</option>
