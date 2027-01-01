@@ -13,12 +13,12 @@ net worth dashboard, calendar history, savings goals. Serious daily-use tool, no
 - No social features, no budget envelopes, no investing — stay focused
 
 ## Brand
-Name: "tracey" (always lowercase)
+Name: "Tracey" (capital T in the logo and in all visible text; code identifiers, storage keys and URLs stay lowercase)
 Version: v2.0
 Primary: #22c55e (green — conveys positivity and growth)
-Font: Nunito 400/600/700/800
-Logo: rounded green square icon + "trace" dark + "y" green (#22c55e)
-Favicon: SVG at /public/favicon.svg — green rounded square with white lowercase "t"
+Font: Nunito 400/600/700/800 for UI text; monospace (`.mono`) for money figures
+Logo: the slip mark (green tear-off above a dark pay slip with two notches, a zigzag bottom edge and two rule lines) + "Tracey" in Space Grotesk Bold, one colour, no green letter. Both are vector outlines in `components/TraceyLogo.tsx` (no web font needed). The mark is a small picture of the Home screen.
+Favicon: SVG at /public/favicon.svg — the slip mark on a pale grey (#f1f2ef) rounded square
 PWA icons: /public/icons/icon-192.png, icon-512.png, apple-touch-icon.png
 Mode: system default (light/dark follows OS)
 Aesthetic: professional fintech — clean whites/near-blacks, no emojis in navigation

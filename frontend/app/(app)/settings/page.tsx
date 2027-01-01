@@ -233,7 +233,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <p style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>{user?.username}</p>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>tracey account</p>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Tracey account</p>
           </div>
         </div>
       </div>
@@ -377,7 +377,7 @@ export default function SettingsPage() {
 
       {/* App info */}
       <div style={{ textAlign: 'center', padding: '8px 0 16px' }}>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>tracey · your money, your rules</p>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Tracey · your money, your rules</p>
         <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2, opacity: 0.6 }}>v2.0 · Phase 5</p>
       </div>
 

@@ -289,7 +289,7 @@ export default function LandingPage() {
             flexWrap: 'wrap', gap: 8,
           }}>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              © {new Date().getFullYear()} tracey · v2.0
+              © {new Date().getFullYear()} Tracey · v2.0
             </p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', opacity: 0.6 }}>
               No subscriptions · No bank connections · No data harvesting

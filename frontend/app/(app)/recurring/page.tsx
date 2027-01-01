@@ -99,7 +99,7 @@ export default function RecurringPage() {
           <div style={{ flex: 1 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>Track everything that repeats</p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              Add your subscriptions, rent, loan payments, and regular income. tracey will track what&apos;s upcoming and calculate your monthly net cash flow.
+              Add your subscriptions, rent, loan payments, and regular income. Tracey will track what&apos;s upcoming and calculate your monthly net cash flow.
             </p>
           </div>
           <button onClick={dismissTip} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, padding: 0, flexShrink: 0 }}>×</button>

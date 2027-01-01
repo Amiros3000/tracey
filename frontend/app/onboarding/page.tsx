@@ -156,7 +156,7 @@ export default function OnboardingPage() {
                   Welcome{user?.username ? `, ${user.username}` : ''}!
                 </h1>
                 <p style={{ fontSize: 15, color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 28 }}>
-                  Let&apos;s get tracey set up. Takes less than 2 minutes.
+                  Let&apos;s get Tracey set up. Takes less than 2 minutes.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 32 }}>
@@ -279,7 +279,7 @@ export default function OnboardingPage() {
                   Add your first account
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', marginBottom: 20, fontSize: 14, lineHeight: 1.6 }}>
-                  Optional — tracey never connects to your bank. You enter balances manually.
+                  Optional — Tracey never connects to your bank. You enter balances manually.
                 </p>
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
@@ -347,7 +347,7 @@ export default function OnboardingPage() {
                   You&apos;re all set!
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.7, marginBottom: 28, maxWidth: 320, margin: '0 auto 28px' }}>
-                  tracey is ready. Want to jump straight in or import your bank transactions?
+                  Tracey is ready. Want to jump straight in or import your bank transactions?
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

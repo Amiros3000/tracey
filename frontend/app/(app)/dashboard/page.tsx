@@ -164,7 +164,7 @@ export default function DashboardPage() {
           <>
             <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>Log your paycheque</p>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
-              tracey needs this pay period&apos;s paycheque to work out what is yours to spend each day.
+              Tracey needs this pay period&apos;s paycheque to work out what is yours to spend each day.
             </p>
             <Link href="/log?type=income" className="slip-cta">Log paycheque</Link>
           </>
@@ -172,7 +172,7 @@ export default function DashboardPage() {
           <>
             <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>Set up your pay cycle</p>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
-              Tell tracey when you get paid and it will work out what is yours to spend each day.
+              Tell Tracey when you get paid and it will work out what is yours to spend each day.
             </p>
             <Link href="/settings" className="slip-cta">Go to settings</Link>
           </>

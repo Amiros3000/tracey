@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import TraceyLogo from '@/components/TraceyLogo'
 
-export const metadata = { title: 'Terms of Service — tracey' }
+export const metadata = { title: 'Terms of Service — Tracey' }
 
 export default function TermsPage() {
   return (
@@ -24,16 +24,16 @@ export default function TermsPage() {
         </p>
 
         <Section title="Agreement">
-          <p>By creating an account and using tracey, you agree to these terms. If you don't agree, don't use the app.</p>
+          <p>By creating an account and using Tracey, you agree to these terms. If you don't agree, don't use the app.</p>
         </Section>
 
-        <Section title="What tracey is">
-          <p>tracey is a personal finance tracking tool. It helps you log expenses, track income, manage account balances, and work toward savings goals — all stored on a self-hosted server.</p>
-          <p>tracey is a tool to help you understand your money. It is not a bank, a financial institution, an investment advisor, or a licensed financial planner.</p>
+        <Section title="What Tracey is">
+          <p>Tracey is a personal finance tracking tool. It helps you log expenses, track income, manage account balances, and work toward savings goals — all stored on a self-hosted server.</p>
+          <p>Tracey is a tool to help you understand your money. It is not a bank, a financial institution, an investment advisor, or a licensed financial planner.</p>
         </Section>
 
         <Section title="Not financial advice">
-          <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Nothing in tracey — including safe-to-spend calculations, goal estimates, or any other feature — constitutes financial advice.</p>
+          <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Nothing in Tracey — including safe-to-spend calculations, goal estimates, or any other feature — constitutes financial advice.</p>
           <p>All numbers, projections, and suggestions are estimates based on the data you enter. They are provided for informational purposes only. Always consult a qualified financial professional before making significant financial decisions.</p>
           <p>You are solely responsible for any financial decisions you make based on information shown in the app.</p>
         </Section>
@@ -44,13 +44,13 @@ export default function TermsPage() {
             <li>You are responsible for maintaining the security of your password</li>
             <li>You must not share your account with others</li>
             <li>You must not use the app for any illegal purpose</li>
-            <li>You must be at least 18 years old to use tracey</li>
+            <li>You must be at least 18 years old to use Tracey</li>
           </ul>
         </Section>
 
         <Section title="Your data">
           <p>You own your data. You can delete your account and all associated data at any time from Settings → Delete all data. This action is permanent and irreversible.</p>
-          <p>If you are using a tracey instance hosted by someone else, that server operator may have access to your data. Use only instances operated by people you trust.</p>
+          <p>If you are using a Tracey instance hosted by someone else, that server operator may have access to your data. Use only instances operated by people you trust.</p>
         </Section>
 
         <Section title="Acceptable use">
@@ -64,12 +64,12 @@ export default function TermsPage() {
         </Section>
 
         <Section title="Disclaimer of warranties">
-          <p>tracey is provided "as is" and "as available" without warranties of any kind, express or implied. We do not warrant that the app will be error-free, uninterrupted, or meet your specific requirements.</p>
-          <p>We are not liable for any loss of data, financial loss, or other damages arising from your use of tracey.</p>
+          <p>Tracey is provided "as is" and "as available" without warranties of any kind, express or implied. We do not warrant that the app will be error-free, uninterrupted, or meet your specific requirements.</p>
+          <p>We are not liable for any loss of data, financial loss, or other damages arising from your use of Tracey.</p>
         </Section>
 
         <Section title="Limitation of liability">
-          <p>To the maximum extent permitted by law, tracey and its operators shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of data or financial losses, arising from your use of or inability to use the service.</p>
+          <p>To the maximum extent permitted by law, Tracey and its operators shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of data or financial losses, arising from your use of or inability to use the service.</p>
         </Section>
 
         <Section title="Changes to terms">

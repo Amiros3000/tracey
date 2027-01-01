@@ -4,31 +4,34 @@ interface TraceyLogoProps {
   className?: string
 }
 
-const SIZES = {
-  sm: { icon: 28, text: 17 },
-  md: { icon: 44, text: 26 },
-  lg: { icon: 68, text: 40 },
-}
+// Height of the slip mark in px. The name's capital height is sized from it.
+const SIZES = { sm: 28, md: 44, lg: 68 }
+
+// The slip: a green tear-off above the rest of the pay slip (see the Home screen).
+export const SLIP_TOP = 'M17 9H47V21.36A4.2 4.2 0 0 0 42.88 24.76H21.12A4.2 4.2 0 0 0 17 21.36Z'
+export const SLIP_BOTTOM = 'M21.12 26.36H42.88A4.2 4.2 0 0 0 47 29.76V55L44 51.6L41 55L38 51.6L35 55L32 51.6L29 55L26 51.6L23 55L20 51.6L17 55V29.76A4.2 4.2 0 0 0 21.12 26.36ZM31.8 36h10.2v2.6h-10.2ZM27 42.5h15v2.6h-15Z'
+
+// "Tracey" set in Space Grotesk Bold (SIL Open Font License), converted to
+// outlines so the logo needs no web font. Capital height is 70 units.
+const WORDMARK = 'M36 0L22.80 0L22.80-58L2.40-58L2.40-70L56.40-70L56.40-58L36-58L36 0M68.10 0L55.50 0L55.50-49.60L67.90-49.60L67.90-44L69.70-44Q70.80-47 73.35-48.40Q75.90-49.80 79.30-49.80L85.30-49.80L85.30-38.60L79.10-38.60Q74.30-38.60 71.20-36.05Q68.10-33.50 68.10-28.20L68.10 0M105.80 1.40Q100.50 1.40 96.30-0.45Q92.10-2.30 89.65-5.85Q87.20-9.40 87.20-14.50Q87.20-19.60 89.65-23.05Q92.10-26.50 96.45-28.25Q100.80-30 106.40-30L120-30L120-32.80Q120-36.30 117.80-38.55Q115.60-40.80 110.80-40.80Q106.10-40.80 103.80-38.65Q101.50-36.50 100.80-33.10L89.20-37Q90.40-40.80 93.05-43.95Q95.70-47.10 100.15-49.05Q104.60-51 111-51Q120.80-51 126.50-46.10Q132.20-41.20 132.20-31.90L132.20-13.40Q132.20-10.40 135-10.40L139-10.40L139 0L130.60 0Q126.90 0 124.50-1.80Q122.10-3.60 122.10-6.60L122.10-6.70L120.20-6.70Q119.80-5.50 118.40-3.55Q117-1.60 114-0.10Q111 1.40 105.80 1.40M108-8.80Q113.30-8.80 116.65-11.75Q120-14.70 120-19.60L120-20.60L107.30-20.60Q103.80-20.60 101.80-19.10Q99.80-17.60 99.80-14.90Q99.80-12.20 101.90-10.50Q104-8.80 108-8.80M167 1.40Q159.80 1.40 153.95-1.60Q148.10-4.60 144.70-10.30Q141.30-16 141.30-24.10L141.30-25.50Q141.30-33.60 144.70-39.30Q148.10-45 153.95-48Q159.80-51 167-51Q174.10-51 179.20-48.50Q184.30-46 187.45-41.65Q190.60-37.30 191.60-31.80L179.40-29.20Q179-32.20 177.60-34.60Q176.20-37 173.65-38.40Q171.10-39.80 167.30-39.80Q163.50-39.80 160.45-38.15Q157.40-36.50 155.65-33.25Q153.90-30 153.90-25.30L153.90-24.30Q153.90-19.60 155.65-16.35Q157.40-13.10 160.45-11.45Q163.50-9.80 167.30-9.80Q173-9.80 175.95-12.75Q178.90-15.70 179.70-20.50L191.90-17.60Q190.60-12.30 187.45-7.95Q184.30-3.60 179.20-1.10Q174.10 1.40 167 1.40M221.40 1.40Q214 1.40 208.35-1.75Q202.70-4.90 199.55-10.65Q196.40-16.40 196.40-24.20L196.40-25.40Q196.40-33.20 199.50-38.95Q202.60-44.70 208.20-47.85Q213.80-51 221.20-51Q228.50-51 233.90-47.75Q239.30-44.50 242.30-38.75Q245.30-33 245.30-25.40L245.30-21.10L209.20-21.10Q209.40-16 213-12.80Q216.60-9.60 221.80-9.60Q227.10-9.60 229.60-11.90Q232.10-14.20 233.40-17L243.70-11.60Q242.30-9 239.65-5.95Q237-2.90 232.60-0.75Q228.20 1.40 221.40 1.40M209.30-30.50L232.50-30.50Q232.10-34.80 229.05-37.40Q226-40 221.10-40Q216-40 213-37.40Q210-34.80 209.30-30.50M289.60 20L258.40 20L258.40 9L285.40 9Q288.20 9 288.20 6L288.20-6.50L286.40-6.50Q285.60-4.80 283.90-3.10Q282.20-1.40 279.30-0.30Q276.40 0.80 271.90 0.80Q266.10 0.80 261.75-1.85Q257.40-4.50 255-9.20Q252.60-13.90 252.60-20L252.60-49.60L265.20-49.60L265.20-21Q265.20-15.40 267.95-12.60Q270.70-9.80 275.80-9.80Q281.60-9.80 284.80-13.65Q288-17.50 288-24.40L288-49.60L300.60-49.60L300.60 8.80Q300.60 13.90 297.60 16.95Q294.60 20 289.60 20'
 
 export default function TraceyLogo({ size = 'md', wordmark = true, className = '' }: TraceyLogoProps) {
-  const { icon, text } = SIZES[size]
-  const rx = Math.round(icon * 0.22)
+  const mark = SIZES[size]
+  const cap  = mark / 1.8            // capital height of the name
+  const unit = cap / 70              // px per wordmark unit
 
   return (
-    <div className={`flex items-center ${className}`} style={{ gap: Math.round(icon * 0.18) }}>
-      <svg width={icon} height={icon} viewBox="0 0 40 40" fill="none" aria-hidden style={{ flexShrink: 0 }}>
-        <rect width="40" height="40" rx={rx * (40 / icon)} style={{ fill: 'var(--primary)' }} />
-        <line x1="8" y1="13" x2="32" y2="13" stroke="white" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="8"  cy="13" r="2.5" fill="white" />
-        <circle cx="32" cy="13" r="2.5" fill="white" />
-        <line x1="20" y1="13" x2="20" y2="31" stroke="white" strokeWidth="4" strokeLinecap="round" />
+    <div className={`flex items-center ${className}`} style={{ gap: Math.round(mark * 0.2), color: 'var(--text-primary)' }}>
+      <svg height={mark} viewBox="15 7 34 50" fill="none" aria-hidden style={{ flexShrink: 0 }}>
+        <path d={SLIP_TOP} style={{ fill: 'var(--primary)' }} />
+        <path d={SLIP_BOTTOM} fill="currentColor" fillRule="evenodd" />
       </svg>
 
       {wordmark && (
-        <span style={{ fontSize: text, fontFamily: 'Nunito, sans-serif', fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em' }} aria-label="tracey">
-          <span style={{ color: 'var(--text-primary)' }}>trace</span>
-          <span style={{ color: 'var(--primary)' }}>y</span>
-        </span>
+        <svg height={90 * unit} viewBox="2 -70 299 90" role="img" aria-label="Tracey"
+          style={{ flexShrink: 0, transform: `translateY(${10 * unit}px)` }}>
+          <path d={WORDMARK} fill="currentColor" />
+        </svg>
       )}
     </div>
   )

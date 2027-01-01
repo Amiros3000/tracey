@@ -12,7 +12,7 @@ import { AuthProvider } from '@/lib/auth'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'tracey',
+  title: 'Tracey',
   description: 'Personal finance tracker — private, encrypted, yours.',
   manifest: '/manifest.json',
   icons: {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'tracey',
+    title: 'Tracey',
   },
 }
 

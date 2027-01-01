@@ -102,14 +102,14 @@ def _send_verification_email(db, user_id: int, email: str) -> None:
 
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
     verify_link = f"{frontend_url}/verify-email?token={token}"
-    from_email = os.getenv("FROM_EMAIL", "tracey <onboarding@resend.dev>")
+    from_email = os.getenv("FROM_EMAIL", "Tracey <onboarding@resend.dev>")
 
     resend.api_key = api_key
     try:
         resend.Emails.send({
             "from": from_email,
             "to": [email],
-            "subject": "Verify your tracey account",
+            "subject": "Verify your Tracey account",
             "html": f"""
 <!DOCTYPE html>
 <html>
@@ -120,7 +120,7 @@ def _send_verification_email(db, user_id: int, email: str) -> None:
         <tr>
           <td style="background:#22c55e;padding:28px 32px">
             <p style="margin:0;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.03em">
-              trace<span style="color:#dcfce7">y</span>
+              Tracey
             </p>
           </td>
         </tr>
@@ -128,7 +128,7 @@ def _send_verification_email(db, user_id: int, email: str) -> None:
           <td style="padding:32px">
             <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#0a0a0a">Verify your email</h1>
             <p style="margin:0 0 28px;font-size:15px;color:#6b7280;line-height:1.6">
-              Click the button below to verify your email address and complete your tracey account setup.
+              Click the button below to verify your email address and complete your Tracey account setup.
               This link expires in 24 hours.
             </p>
             <a href="{verify_link}"
@@ -137,7 +137,7 @@ def _send_verification_email(db, user_id: int, email: str) -> None:
               Verify my email
             </a>
             <p style="margin:24px 0 0;font-size:12px;color:#9ca3af;line-height:1.6">
-              If you didn't create a tracey account, you can safely ignore this email.<br>
+              If you didn't create a Tracey account, you can safely ignore this email.<br>
               Or copy this link: {verify_link}
             </p>
           </td>

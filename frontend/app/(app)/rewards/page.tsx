@@ -89,7 +89,7 @@ export default function RewardsPage() {
           <div style={{ flex: 1 }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>Maximize every dollar you spend</p>
             <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              Link your credit cards and tracey estimates your points/cashback earned based on your spending.
+              Link your credit cards and Tracey estimates your points/cashback earned based on your spending.
             </p>
           </div>
           <button onClick={dismissTip} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, padding: 0, flexShrink: 0 }}>×</button>

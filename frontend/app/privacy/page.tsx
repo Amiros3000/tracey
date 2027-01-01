@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import TraceyLogo from '@/components/TraceyLogo'
 
-export const metadata = { title: 'Privacy Policy — tracey' }
+export const metadata = { title: 'Privacy Policy — Tracey' }
 
 export default function PrivacyPage() {
   return (
@@ -24,11 +24,11 @@ export default function PrivacyPage() {
         </p>
 
         <Section title="The short version">
-          <p>Your financial data lives on the server you (or the person who invited you) chose. We never see it, sell it, or share it. tracey does not use AI, and none of your financial data is sent to any outside service.</p>
+          <p>Your financial data lives on the server you (or the person who invited you) chose. We never see it, sell it, or share it. Tracey does not use AI, and none of your financial data is sent to any outside service.</p>
         </Section>
 
         <Section title="What data we store">
-          <p>tracey stores the following on your server:</p>
+          <p>Tracey stores the following on your server:</p>
           <ul>
             <li>Your username and hashed password (bcrypt — we cannot reverse it)</li>
             <li>Account names, types, and balances you enter manually</li>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
             <li>We never connect to your bank directly</li>
             <li>We never sell, rent, or share your data with advertisers or data brokers</li>
             <li>We do not run analytics or telemetry on your usage</li>
-            <li>We do not store your data on our servers — tracey is self-hosted</li>
+            <li>We do not store your data on our servers — Tracey is self-hosted</li>
           </ul>
         </Section>
 
@@ -53,8 +53,8 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Who controls your data">
-          <p>If you are running tracey on your own server: you control everything. You can delete your account and all associated data at any time from Settings → Delete all data.</p>
-          <p>If you are using a tracey instance hosted by someone else (e.g. a friend who invited you): that person is the server operator and technically has access to the database. Only use hosted instances run by people you trust.</p>
+          <p>If you are running Tracey on your own server: you control everything. You can delete your account and all associated data at any time from Settings → Delete all data.</p>
+          <p>If you are using a Tracey instance hosted by someone else (e.g. a friend who invited you): that person is the server operator and technically has access to the database. Only use hosted instances run by people you trust.</p>
         </Section>
 
         <Section title="Cookies and local storage">
