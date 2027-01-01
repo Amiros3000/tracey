@@ -7,7 +7,6 @@ const OPTIONS = [
   {
     label: 'Import statement',
     color: '#6366f1',
-    shadow: 'rgba(99,102,241,0.3)',
     href: '/accounts?import=1',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -19,7 +18,6 @@ const OPTIONS = [
   {
     label: 'Income',
     color: 'var(--success)',
-    shadow: 'rgba(34,197,94,0.35)',
     href: '/log?type=income',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -31,7 +29,6 @@ const OPTIONS = [
   {
     label: 'Expense',
     color: 'var(--danger)',
-    shadow: 'rgba(239,68,68,0.3)',
     href: '/log?type=expense',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -89,19 +86,10 @@ export default function FAB() {
       `}</style>
 
       {(open || closing) && (
-        <div onClick={handleClose} style={{ position: 'fixed', inset: 0, zIndex: 58 }} />
+        <div onClick={handleClose} style={{ position: 'fixed', inset: 0, zIndex: 58, backgroundColor: 'rgba(0,0,0,0.35)', opacity: closing ? 0 : 1, transition: 'opacity 0.2s ease' }} />
       )}
 
-      <div style={{
-        position: 'fixed',
-        bottom: 'calc(var(--bottom-nav-height) + 16px)',
-        right: 20,
-        zIndex: 59,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-end',
-        gap: 12,
-      }}>
+      <div className="fab-wrap">
 
         {(open || closing) && reversedOptions.map((opt, i) => (
           <button
@@ -109,24 +97,19 @@ export default function FAB() {
             onClick={() => go(opt.href)}
             className={closing ? `fab-out-${i}` : `fab-in-${i}`}
             style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16,
+              width: 220, minHeight: 52, padding: '8px 8px 8px 18px',
+              backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14,
+              cursor: 'pointer', fontFamily: 'Nunito, sans-serif',
             }}
           >
-            <span style={{
-              backgroundColor: 'var(--card)', borderRadius: 10,
-              padding: '9px 16px', fontWeight: 700, fontSize: 14,
-              boxShadow: '0 2px 16px rgba(0,0,0,0.18)',
-              color: 'var(--text-primary)', whiteSpace: 'nowrap',
-              fontFamily: 'Nunito, sans-serif',
-            }}>
+            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
               {opt.label}
             </span>
             <div style={{
-              width: 46, height: 46, borderRadius: '50%',
+              width: 36, height: 36, borderRadius: 10,
               backgroundColor: opt.color,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: `0 4px 16px ${opt.shadow}`, flexShrink: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}>
               {opt.icon}
             </div>
@@ -137,18 +120,17 @@ export default function FAB() {
           onClick={toggle}
           aria-label="Log transaction"
           style={{
-            width: 56, height: 56, borderRadius: '50%',
-            backgroundColor: 'var(--primary)',
+            width: 52, height: 52, borderRadius: 14,
+            backgroundColor: 'var(--text-primary)',
             border: 'none', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: (open && !closing) ? '0 6px 32px rgba(34,197,94,0.55)' : '0 4px 24px rgba(34,197,94,0.45)',
             transform: (open && !closing) ? 'rotate(45deg)' : 'rotate(0deg)',
-            transition: 'transform 0.22s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.15s ease',
+            transition: 'transform 0.22s cubic-bezier(0.34,1.56,0.64,1)',
           }}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <line x1="12" y1="4" x2="12" y2="20" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
-            <line x1="4" y1="12" x2="20" y2="12" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="12" y1="4" x2="12" y2="20" stroke="var(--card)" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="4" y1="12" x2="20" y2="12" stroke="var(--card)" strokeWidth="2.5" strokeLinecap="round" />
           </svg>
         </button>
       </div>

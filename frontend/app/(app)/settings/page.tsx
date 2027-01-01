@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth'
@@ -201,6 +202,27 @@ export default function SettingsPage() {
   return (
     <div className="page-content">
       <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 20 }}>Settings</h1>
+
+      {/* Pages that are not on the mobile bottom bar */}
+      <div className="card bottom-nav-hide" style={{ marginBottom: 20, paddingTop: 8, paddingBottom: 8 }}>
+        {[
+          { href: '/accounts', label: 'Accounts',     sub: 'Balances, net worth, import a statement' },
+          { href: '/loans',    label: 'Loans & debt', sub: 'Payoff estimates' },
+          { href: '/rewards',  label: 'Rewards',      sub: 'Points and cashback' },
+          { href: '/calendar', label: 'Calendar',     sub: 'Day-by-day history' },
+        ].map((item, i) => (
+          <Link key={item.href} href={item.href}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, textDecoration: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--border)' }}>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{item.label}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.sub}</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M9 18l6-6-6-6" stroke="var(--text-secondary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+        ))}
+      </div>
 
       {/* Account info */}
       <div className="card" style={{ marginBottom: 20 }}>

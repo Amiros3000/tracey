@@ -17,21 +17,6 @@ const NAV_ITEMS = [
     ),
   },
   {
-    href: '/accounts',
-    label: 'Accounts',
-    icon: (active: boolean) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <rect x="2" y="8" width="20" height="13" rx="2.5"
-          stroke={active ? 'var(--primary)' : 'var(--text-secondary)'}
-          strokeWidth="2" fill={active ? 'var(--primary-light-bg)' : 'none'} />
-        <path d="M7 8V6a5 5 0 0 1 10 0v2"
-          stroke={active ? 'var(--primary)' : 'var(--text-secondary)'} strokeWidth="2" />
-        <line x1="2" y1="13" x2="22" y2="13"
-          stroke={active ? 'var(--primary)' : 'var(--text-secondary)'} strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
     href: '/overview',
     label: 'Spending',
     icon: (active: boolean) => (
@@ -60,18 +45,6 @@ const NAV_ITEMS = [
     ),
   },
   {
-    href: '/rewards',
-    label: 'Rewards',
-    icon: (active: boolean) => (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z"
-          stroke={active ? 'var(--primary)' : 'var(--text-secondary)'}
-          strokeWidth="2" strokeLinejoin="round"
-          fill={active ? 'var(--primary-light-bg)' : 'none'} />
-      </svg>
-    ),
-  },
-  {
     href: '/goals',
     label: 'Goals',
     icon: (active: boolean) => (
@@ -92,24 +65,30 @@ const NAV_ITEMS = [
 export default function BottomNav() {
   const pathname = usePathname()
 
+  const renderItem = (item: typeof NAV_ITEMS[number]) => {
+    const active = pathname === item.href || pathname.startsWith(item.href + '/')
+    return (
+      <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
+        className="flex flex-col items-center justify-center py-2" style={{ flex: 1, minWidth: 44, minHeight: 64 }}>
+        {item.icon(active)}
+        <span style={{ fontSize: 11, marginTop: 2, fontWeight: active ? 800 : 700, color: active ? 'var(--primary-text)' : 'var(--text-secondary)' }}>
+          {item.label}
+        </span>
+      </Link>
+    )
+  }
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50" style={{
+    <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 z-50" style={{
       backgroundColor: 'var(--card)',
       borderTop: '1px solid var(--border)',
       paddingBottom: 'env(safe-area-inset-bottom)',
     }}>
       <div className="flex items-center justify-around max-w-lg mx-auto px-1">
-        {NAV_ITEMS.map(item => {
-          const active = pathname === item.href || pathname.startsWith(item.href + '/')
-          return (
-            <Link key={item.href} href={item.href} className="flex flex-col items-center py-2 px-2" style={{ minWidth: 44, minHeight: 52 }}>
-              {item.icon(active)}
-              <span style={{ fontSize: 10, marginTop: 2, fontWeight: active ? 700 : 600, color: active ? 'var(--primary)' : 'var(--text-secondary)' }}>
-                {item.label}
-              </span>
-            </Link>
-          )
-        })}
+        {NAV_ITEMS.slice(0, 2).map(renderItem)}
+        {/* The log button (FAB) sits here */}
+        <div aria-hidden style={{ width: 64, flexShrink: 0 }} />
+        {NAV_ITEMS.slice(2).map(renderItem)}
       </div>
     </nav>
   )

@@ -2,21 +2,30 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { useAuth } from '@/lib/auth'
 import { api } from '@/lib/api'
 import TraceyLogo from '@/components/TraceyLogo'
 import {
   formatCAD, formatDate, getCycleEndDate, daysRemainingInCycle,
-  totalDaysInCycle, calcSafeToSpend, today,
+  currentCycleStart, today,
 } from '@/lib/utils'
 
-interface Expense      { id: number; amount: number; category: string; note: string | null; date: string }
-interface NetWorth     { total_assets: number; total_liabilities: number; net_worth: number }
+interface Expense        { id: number; amount: number; category: string; note: string | null; date: string }
+interface NetWorth       { total_assets: number; total_liabilities: number; net_worth: number }
 interface IncomeSettings { pay_cycle: string; cycle_start_date: string; savings_target: number }
 interface RecurringItem  { id: number; type: string; amount: number; next_date: string }
-interface Summary      { total: number; by_category: Record<string, number> }
+interface Summary        { total: number; by_category: Record<string, number> }
+interface GoalPlanItem   { id: number; name: string; set_aside: number }
+interface GoalPlan       { total_set_aside: number; goals: GoalPlanItem[] }
 
+/** 1840 -> "1,840.00" (no currency sign, for the slip's number column) */
+function plain(amount: number): string {
+  return amount.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function whole(amount: number): string {
+  return Math.round(amount).toLocaleString('en-CA')
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -27,12 +36,10 @@ export default function DashboardPage() {
   const [incomeTotal, setIncomeTotal]       = useState(0)
   const [expenseTotal, setExpenseTotal]     = useState(0)
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([])
-  const [netWorth, setNetWorth]             = useState<NetWorth | null>(null)
-  const [nwHistory, setNwHistory]           = useState<{ date: string; net_worth: number }[]>([])
   const [hasAccounts, setHasAccounts]       = useState(false)
-  const [upcomingBills, setUpcomingBills]   = useState(0)
-  const [streak, setStreak]                 = useState<{ streak: number; today_logged: boolean } | null>(null)
-  const [checkedIn, setCheckedIn]           = useState(false)
+  const [billsTotal, setBillsTotal]         = useState(0)
+  const [billsCount, setBillsCount]         = useState(0)
+  const [goalPlan, setGoalPlan]             = useState<GoalPlan | null>(null)
   const [emailDismissed, setEmailDismissed] = useState(false)
   const [resendSent, setResendSent]         = useState(false)
 
@@ -52,35 +59,32 @@ export default function DashboardPage() {
       try {
         const settings = await api.get<IncomeSettings>('/income/settings')
         setCycleSettings(settings)
-        const startDate = settings.cycle_start_date || today()
-        const endDate   = getCycleEndDate(startDate, settings.pay_cycle as any)
+        const startDate = settings.cycle_start_date
+          ? currentCycleStart(settings.cycle_start_date, settings.pay_cycle as any)
+          : today()
+        const endDate = getCycleEndDate(startDate, settings.pay_cycle as any)
 
-        const [incomeRes, expenseRes, expensesRes, nwRes, streakRes, billsRes] = await Promise.allSettled([
+        const [incomeRes, expenseRes, expensesRes, nwRes, billsRes, planRes] = await Promise.allSettled([
           api.get<Summary>(`/income/summary?start_date=${startDate}&end_date=${endDate}`),
           api.get<Summary>(`/expenses/summary?start_date=${startDate}&end_date=${endDate}`),
-          api.get<Expense[]>('/expenses?limit=8'),
+          api.get<Expense[]>('/expenses?limit=5'),
           api.get<NetWorth>('/accounts/net-worth'),
-          api.get<{ streak: number; today_logged: boolean }>('/expenses/streak'),
           api.get<RecurringItem[]>(`/recurring/upcoming?end_date=${endDate}`),
+          api.get<GoalPlan>(`/goals/plan?cycle_start=${startDate}&cycle_end=${endDate}`),
         ])
 
-        if (incomeRes.status  === 'fulfilled') setIncomeTotal(incomeRes.value.total)
-        if (expenseRes.status === 'fulfilled') setExpenseTotal(expenseRes.value.total)
+        if (incomeRes.status   === 'fulfilled') setIncomeTotal(incomeRes.value.total)
+        if (expenseRes.status  === 'fulfilled') setExpenseTotal(expenseRes.value.total)
         if (expensesRes.status === 'fulfilled') setRecentExpenses(expensesRes.value)
         if (nwRes.status === 'fulfilled') {
-          setNetWorth(nwRes.value)
           setHasAccounts(nwRes.value.total_assets > 0 || nwRes.value.total_liabilities > 0)
         }
-        if (streakRes.status === 'fulfilled') setStreak(streakRes.value)
         if (billsRes.status === 'fulfilled') {
-          const total = billsRes.value
-            .filter(r => r.type === 'debit')
-            .reduce((sum, r) => sum + r.amount, 0)
-          setUpcomingBills(total)
+          const debits = billsRes.value.filter(r => r.type === 'debit')
+          setBillsTotal(debits.reduce((sum, r) => sum + r.amount, 0))
+          setBillsCount(debits.length)
         }
-
-        api.get<{ date: string; net_worth: number }[]>('/accounts/net-worth/history?days=90')
-          .then(setNwHistory).catch(() => {})
+        if (planRes.status === 'fulfilled') setGoalPlan(planRes.value)
       } catch (err) {
         console.error('Dashboard load error:', err)
       } finally {
@@ -93,17 +97,30 @@ export default function DashboardPage() {
   const hasCycle        = !!(cycleSettings?.cycle_start_date)
   const hasTransactions = recentExpenses.length > 0 || incomeTotal > 0
   const checklistDone   = hasCycle && hasAccounts && hasTransactions
-  const cycleStart      = cycleSettings?.cycle_start_date || today()
-  const cycleEnd        = getCycleEndDate(cycleStart, (cycleSettings?.pay_cycle || 'biweekly') as any)
+  const payCycle        = (cycleSettings?.pay_cycle || 'biweekly') as any
+  const cycleStart      = hasCycle ? currentCycleStart(cycleSettings!.cycle_start_date, payCycle) : today()
+  const cycleEnd        = getCycleEndDate(cycleStart, payCycle)
   const daysLeft        = daysRemainingInCycle(cycleEnd)
-  const totalDays       = totalDaysInCycle(cycleStart, cycleEnd)
-  const daysElapsed     = totalDays - daysLeft
-  const savingsTarget   = cycleSettings?.savings_target ?? 0
   const hasIncome       = incomeTotal > 0
-  const isOverBudget    = hasIncome && expenseTotal > incomeTotal
-  const safePerDay      = hasIncome ? calcSafeToSpend(incomeTotal, expenseTotal, daysLeft, upcomingBills, savingsTarget) : null
-  const remaining       = Math.max(incomeTotal - expenseTotal, 0)
-  const deductionsTotal = upcomingBills + savingsTarget
+
+  // The sum on the slip. Goals hold back their per-cycle reserve; the manual
+  // savings target from Settings is added on top as "other savings".
+  const otherSavings = cycleSettings?.savings_target ?? 0
+  const goalsAside   = goalPlan?.total_set_aside ?? 0
+  const setAside     = goalsAside + otherSavings
+  const left         = incomeTotal - expenseTotal - billsTotal - setAside
+  const isShort      = hasIncome && left < 0
+  const perDay       = hasIncome && left > 0 ? left / daysLeft : 0
+
+  const asideParts = [
+    ...(goalPlan?.goals ?? []).filter(g => g.set_aside > 0).map(g => `${g.name} ${whole(g.set_aside)}`),
+    ...(otherSavings > 0 ? [`Other savings ${whole(otherSavings)}`] : []),
+  ]
+  const asideSub = asideParts.length === 0
+    ? 'Give a goal a date to start'
+    : asideParts.length <= 2
+      ? asideParts.join(' · ')
+      : `${asideParts.slice(0, 2).join(' · ')} · +${asideParts.length - 2} more`
 
   if (loading) {
     return (
@@ -113,266 +130,142 @@ export default function DashboardPage() {
     )
   }
 
-  /* ── Reusable card sections ── */
+  const accent = isShort ? 'var(--danger-text)' : 'var(--primary-text)'
 
-  const SafeToSpend = (
-    <div className="card" style={{
-      padding: '22px 22px',
-      background: isOverBudget ? 'var(--danger)' : hasIncome ? 'var(--primary)' : 'var(--card)',
-      borderColor: hasIncome ? 'transparent' : undefined,
-    }}>
-      <p style={{
-        fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8,
-        color: hasIncome ? 'rgba(255,255,255,0.65)' : 'var(--text-secondary)',
-      }}>
-        Safe to spend today
-      </p>
+  const lines = [
+    { label: 'Paycheque',           sub: 'This pay period',                                    value: plain(incomeTotal),          href: '/log?type=income' },
+    { label: 'Spent so far',        sub: `Since ${formatDate(cycleStart)}`,                    value: `− ${plain(expenseTotal)}`,  href: '/overview' },
+    { label: 'Bills still due',     sub: billsCount > 0 ? `${billsCount} before payday` : 'None before payday', value: `− ${plain(billsTotal)}`, href: '/recurring' },
+    { label: 'Set aside for goals', sub: asideSub,                                             value: `− ${plain(setAside)}`,      href: '/goals' },
+  ]
 
-      {hasIncome ? (
-        <>
-          <p className="mono" style={{ color: 'white', fontSize: 46, fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em', marginBottom: 6 }}>
-            {formatCAD(safePerDay!)}
-          </p>
-          <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>
-            {isOverBudget
-              ? `${formatCAD(expenseTotal - incomeTotal)} over budget`
-              : `${formatCAD(remaining)} left · ${daysLeft} day${daysLeft !== 1 ? 's' : ''} to go`}
-          </p>
-          {!isOverBudget && deductionsTotal > 0 && (
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 4 }}>
-              {[
-                upcomingBills > 0 ? `${formatCAD(upcomingBills)} bills` : null,
-                savingsTarget > 0 ? `${formatCAD(savingsTarget)} savings` : null,
-              ].filter(Boolean).join(' · ')} reserved
+  /* ── The pay slip: today's number on the tear-off, the sum below it ── */
+  const PaySlip = (
+    <section aria-label="Pay slip" className="slip">
+      <div style={{ padding: '20px 20px 22px' }}>
+        {hasIncome ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+              <p style={{ fontSize: 13, fontWeight: 700, color: accent }}>Yours to spend today</p>
+              <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{formatDate(today())}</p>
+            </div>
+            <p className="mono" style={{ margin: '10px 0 0', fontSize: 54, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.04em', color: accent }}>
+              {formatCAD(perDay)}
             </p>
-          )}
-        </>
-      ) : hasCycle ? (
-        /* Cycle set but no income logged yet */
-        <div>
-          <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 6, lineHeight: 1.2 }}>
-            Log your paycheck
-          </p>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12, lineHeight: 1.5 }}>
-            Your pay cycle is set. Log your paycheck for this cycle to calculate your safe-to-spend.
-          </p>
-          <Link href="/log?type=income" style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            fontSize: 13, fontWeight: 700, color: 'var(--primary)', textDecoration: 'none',
-            backgroundColor: 'var(--primary-light-bg)', padding: '8px 14px', borderRadius: 8,
-          }}>
-            + Log paycheck
-          </Link>
-        </div>
-      ) : (
-        /* No cycle set at all */
-        <div>
-          <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 6, lineHeight: 1.2 }}>
-            Set up your pay cycle
-          </p>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
-            Tell tracey when you get paid and it will calculate your safe daily spending.
-          </p>
-          <Link href="/settings" style={{
-            fontSize: 13, fontWeight: 700, color: 'var(--primary)', textDecoration: 'none',
-            backgroundColor: 'var(--primary-light-bg)', padding: '8px 14px', borderRadius: 8,
-          }}>
-            Go to settings →
-          </Link>
-        </div>
-      )}
-    </div>
-  )
-
-  const ThisCycle = (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          This cycle
-        </p>
-        <p style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'ui-monospace, monospace' }}>
-          {formatDate(cycleStart)} – {formatDate(cycleEnd)}
-        </p>
+            <p style={{ marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              {isShort
+                ? `You are ${formatCAD(-left)} short this pay period. The lines below show where it went.`
+                : left === 0
+                  ? 'Everything from this paycheque is spoken for.'
+                  : 'Bills and goals are already taken out.'}
+            </p>
+          </>
+        ) : hasCycle ? (
+          <>
+            <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>Log your paycheque</p>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
+              tracey needs this pay period&apos;s paycheque to work out what is yours to spend each day.
+            </p>
+            <Link href="/log?type=income" className="slip-cta">Log paycheque</Link>
+          </>
+        ) : (
+          <>
+            <p style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>Set up your pay cycle</p>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 14px', lineHeight: 1.5 }}>
+              Tell tracey when you get paid and it will work out what is yours to spend each day.
+            </p>
+            <Link href="/settings" className="slip-cta">Go to settings</Link>
+          </>
+        )}
       </div>
 
-      {/* Spend bar */}
-      <div style={{ height: 6, backgroundColor: 'var(--surface)', borderRadius: 3, marginBottom: 16, overflow: 'hidden' }}>
-        <div style={{
-          height: '100%',
-          width: `${hasIncome ? Math.min((expenseTotal / Math.max(incomeTotal, 1)) * 100, 100) : 0}%`,
-          backgroundColor: isOverBudget ? 'var(--danger)' : hasIncome && expenseTotal / incomeTotal > 0.8 ? 'var(--warning)' : 'var(--primary)',
-          borderRadius: 3, transition: 'width 0.6s ease',
-        }} />
-      </div>
+      {hasIncome && (
+        <>
+          <div aria-hidden className="slip-tear" />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-        {[
-          { label: 'Income', value: incomeTotal, color: 'var(--success)' },
-          { label: 'Spent',  value: expenseTotal, color: expenseTotal > 0 ? 'var(--danger)' : 'var(--text-primary)' },
-          { label: 'Left',   value: remaining, color: isOverBudget ? 'var(--danger)' : 'var(--primary)' },
-        ].map(item => (
-          <div key={item.label}>
-            <p style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, marginBottom: 3 }}>{item.label}</p>
-            <p className="mono" style={{ fontSize: 16, fontWeight: 800, color: item.color }}>{formatCAD(item.value)}</p>
+          <div style={{ padding: '14px 20px 18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+              <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+                How we got there
+              </p>
+              <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {formatDate(cycleStart)} – {formatDate(cycleEnd)}
+              </p>
+            </div>
+
+            {lines.map((line, i) => (
+              <Link key={line.label} href={line.href} className="slip-line"
+                style={{ borderBottom: i === lines.length - 1 ? '2px solid var(--text-primary)' : '1px solid var(--border)' }}>
+                <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{line.label}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.sub}</span>
+                </span>
+                <span className="mono" style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-primary)', whiteSpace: 'nowrap', flexShrink: 0 }}>{line.value}</span>
+              </Link>
+            ))}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
+              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{isShort ? 'Short by' : 'Left to spend'}</span>
+              <span className="mono" style={{ fontSize: 15, fontWeight: 700, color: isShort ? 'var(--danger-text)' : 'var(--text-primary)' }}>{plain(Math.abs(left))}</span>
+            </div>
+            {!isShort && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  ÷ {daysLeft} day{daysLeft !== 1 ? 's' : ''} until payday
+                </span>
+                <span className="mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary-text)', whiteSpace: 'nowrap' }}>= {plain(perDay)} a day</span>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
-    </div>
+        </>
+      )}
+    </section>
   )
 
   const Recent = (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Recent transactions</p>
-        <Link href="/overview" style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 700, textDecoration: 'none' }}>See all →</Link>
+    <section aria-label="Recent" style={{ padding: '0 4px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+        <h2 style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Recent</h2>
+        <Link href="/overview" style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary-text)', textDecoration: 'none' }}>See all</Link>
       </div>
       {recentExpenses.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '20px 0' }}>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 10 }}>No transactions yet</p>
-          <Link href="/log" style={{ color: 'var(--primary)', fontWeight: 700, fontSize: 13, textDecoration: 'none',
-            backgroundColor: 'var(--primary-light-bg)', padding: '8px 14px', borderRadius: 8 }}>
-            Log your first →
-          </Link>
+        <div style={{ borderTop: '1px solid var(--border)', padding: '16px 0' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 10 }}>Nothing logged yet.</p>
+          <Link href="/log" className="slip-cta">Log your first purchase</Link>
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {recentExpenses.map((e, i) => (
-            <div key={e.id} style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '10px 0',
-              borderBottom: i < recentExpenses.length - 1 ? '1px solid var(--border)' : 'none',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10, backgroundColor: 'var(--surface)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 18, flexShrink: 0,
-                }}>
-                  {e.category.split(' ')[0]}
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.note || e.category.replace(/^\S+\s/, '')}
-                  </p>
-                  <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>{formatDate(e.date)}</p>
-                </div>
-              </div>
-              <p className="mono" style={{ fontSize: 14, fontWeight: 700, color: 'var(--danger)', flexShrink: 0, marginLeft: 12 }}>
-                −{formatCAD(e.amount)}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+      ) : recentExpenses.map(e => {
+        const category = e.category.replace(/^\S+\s/, '')
+        return (
+          <div key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44, borderTop: '1px solid var(--border)' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{e.note || category}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {e.note ? ` · ${category}` : ''} · {e.date === today() ? 'Today' : formatDate(e.date)}
+              </span>
+            </span>
+            <span className="mono" style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', flexShrink: 0 }}>− {plain(e.amount)}</span>
+          </div>
+        )
+      })}
+    </section>
   )
-
-  const NetWorthCard = netWorth && (netWorth.total_assets > 0 || netWorth.total_liabilities > 0) ? (
-    <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Net Worth</p>
-        <Link href="/accounts" style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 700, textDecoration: 'none' }}>Accounts →</Link>
-      </div>
-      <p className="mono" style={{ fontSize: 32, fontWeight: 800, color: netWorth.net_worth >= 0 ? 'var(--text-primary)' : 'var(--danger)', letterSpacing: '-0.02em', marginBottom: 8 }}>
-        {formatCAD(netWorth.net_worth)}
-      </p>
-      <div style={{ display: 'flex', gap: 20, marginBottom: nwHistory.length > 1 ? 12 : 0 }}>
-        <div>
-          <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 1 }}>Assets</p>
-          <p className="mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>{formatCAD(netWorth.total_assets)}</p>
-        </div>
-        <div>
-          <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 1 }}>Liabilities</p>
-          <p className="mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--danger)' }}>{formatCAD(netWorth.total_liabilities)}</p>
-        </div>
-      </div>
-      {nwHistory.length > 1 && (
-        <div style={{ height: 52, marginTop: 4 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={nwHistory} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%"  stopColor="var(--primary)" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="date" hide />
-              <YAxis hide domain={['auto', 'auto']} />
-              <Tooltip
-                formatter={(v: number) => [formatCAD(v), 'Net worth']}
-                contentStyle={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
-              />
-              <Area type="monotone" dataKey="net_worth" stroke="var(--primary)" strokeWidth={2} fill="url(#nwGrad)" dot={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </div>
-  ) : null
-
-  const CheckInCard = streak && streak.streak > 0 && !streak.today_logged && !checkedIn ? (
-    <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 2 }}>Nothing to log today?</p>
-        <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          {streak.streak > 0 ? `Keep your ${streak.streak}-day streak alive.` : 'Check in to start a streak.'}
-        </p>
-      </div>
-      <button
-        onClick={async () => {
-          try {
-            await api.post('/expenses/check-in', {})
-            setCheckedIn(true)
-            setStreak(s => s ? { ...s, today_logged: true } : s)
-          } catch {}
-        }}
-        style={{
-          padding: '8px 14px', borderRadius: 10, border: 'none',
-          backgroundColor: 'var(--primary)', color: 'white',
-          fontSize: 13, fontWeight: 700, cursor: 'pointer',
-          fontFamily: 'Nunito, sans-serif', whiteSpace: 'nowrap', flexShrink: 0,
-        }}
-      >
-        ✓ Check in
-      </button>
-    </div>
-  ) : null
 
   return (
     <div className="page-content">
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      {/* Header — mobile only (the sidebar carries the logo and Settings on desktop) */}
+      {!isDesktop && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <TraceyLogo size="sm" />
+          <Link href="/settings" aria-label="Settings and more"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, marginRight: -10, color: 'var(--text-secondary)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
+              <circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="12" r="2.2" fill="var(--bg)" /><circle cx="8" cy="17" r="2.2" fill="var(--bg)" />
+            </svg>
+          </Link>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {streak && streak.streak > 0 && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 5,
-              backgroundColor: streak.today_logged ? 'var(--primary-light-bg)' : 'var(--surface)',
-              borderRadius: 20, padding: '5px 11px',
-            }}>
-              <span style={{ fontSize: 13 }}>{streak.today_logged ? '🔥' : '💤'}</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: streak.today_logged ? 'var(--primary)' : 'var(--text-secondary)' }}>
-                {streak.streak}d streak
-              </span>
-            </div>
-          )}
-          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            Hey, {user?.username}
-          </span>
-          {/* Settings gear — mobile only (sidebar has it on desktop) */}
-          {!isDesktop && (
-            <Link href="/settings" style={{ display: 'flex', alignItems: 'center', color: 'var(--text-secondary)', padding: 4 }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </Link>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Email banner — dismissible */}
       {user && user.email && !user.email_verified && !emailDismissed && (
@@ -396,12 +289,13 @@ export default function DashboardPage() {
               onClick={async () => {
                 try { await api.post('/auth/resend-verification', {}); setResendSent(true) } catch {}
               }}
-              style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0, textDecoration: 'underline' }}
+              style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary-text)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0, textDecoration: 'underline' }}
             >
               Resend
             </button>
           )}
           <button
+            aria-label="Dismiss"
             onClick={() => { localStorage.setItem('tracey_email_dismissed', '1'); setEmailDismissed(true) }}
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1, padding: 0, flexShrink: 0 }}
           >
@@ -412,15 +306,15 @@ export default function DashboardPage() {
 
       {/* Getting started checklist */}
       {!checklistDone && (
-        <div className="card" style={{ marginBottom: 16, borderLeft: '3px solid var(--primary)' }}>
-          <p style={{ fontSize: 10, fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
+        <div className="card" style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--primary-text)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 12 }}>
             Getting started
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[
-              { done: hasCycle,        label: 'Set your pay cycle',            sub: 'Powers safe-to-spend',        href: '/settings' },
-              { done: hasAccounts,     label: 'Add an account',                sub: 'Track balances & net worth',  href: '/accounts' },
-              { done: hasTransactions, label: 'Log or import a transaction',   sub: 'Start tracking spending',     href: '/log' },
+              { done: hasCycle,        label: 'Set your pay cycle',          sub: 'Powers your daily number',    href: '/settings' },
+              { done: hasAccounts,     label: 'Add an account',              sub: 'Track balances & net worth',  href: '/accounts' },
+              { done: hasTransactions, label: 'Log or import a transaction', sub: 'Start tracking spending',     href: '/log' },
             ].map(item => (
               <Link key={item.label} href={item.done ? '#' : item.href}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none', opacity: item.done ? 0.45 : 1 }}>
@@ -451,28 +345,16 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Two-column on desktop, single column on mobile */}
+      {/* Slip beside the recent list on desktop, stacked on mobile */}
       {isDesktop ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: 16, alignItems: 'start' }}>
-          {/* Left: main content */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {SafeToSpend}
-            {ThisCycle}
-            {Recent}
-          </div>
-          {/* Right: supporting content */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {NetWorthCard}
-            {CheckInCard}
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 32, alignItems: 'start' }}>
+          {PaySlip}
+          {Recent}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {SafeToSpend}
-          {NetWorthCard}
-          {ThisCycle}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {PaySlip}
           {Recent}
-          {CheckInCard}
         </div>
       )}
     </div>

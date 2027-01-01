@@ -401,6 +401,7 @@ def delete_all_data(
     db.execute("DELETE FROM expenses              WHERE user_id = ?", (uid,))
     db.execute("DELETE FROM income                WHERE user_id = ?", (uid,))
     db.execute("DELETE FROM recurring_transactions WHERE user_id = ?", (uid,))
+    db.execute("DELETE FROM goal_contributions    WHERE user_id = ?", (uid,))
     db.execute("DELETE FROM savings_goals         WHERE user_id = ?", (uid,))
     db.execute("DELETE FROM settings              WHERE user_id = ?", (uid,))
     db.execute("DELETE FROM accounts              WHERE user_id = ?", (uid,))

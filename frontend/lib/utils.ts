@@ -95,6 +95,23 @@ export function getCycleEndDate(startDate: string, cycle: PayCycle): string {
 }
 
 /**
+ * The saved cycle start is only the first payday the user entered. Step it
+ * forward one cycle at a time until the cycle that contains today.
+ */
+export function currentCycleStart(savedStart: string, cycle: PayCycle): string {
+  const now = today()
+  let start = savedStart
+  for (let i = 0; i < 1000; i++) {
+    const end = getCycleEndDate(start, cycle)
+    if (end >= now || end < start) break
+    const next = new Date(end + 'T00:00:00')
+    next.setDate(next.getDate() + 1)
+    start = next.toISOString().split('T')[0]
+  }
+  return start
+}
+
+/**
  * Calculate how many days remain in the pay cycle from today (inclusive).
  * Returns at least 1 to prevent division by zero in safe-to-spend.
  */

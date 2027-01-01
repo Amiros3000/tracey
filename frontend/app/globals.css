@@ -26,6 +26,11 @@
   --warning: #F59E0B;
   --danger:  #EF4444;
 
+  /* Text-safe shades: the brand green and red are too light for text on white */
+  --primary-text: #15803d;
+  --danger-text:  #b91c1c;
+  --slip-tear:    #c3c7c0;
+
   --sidebar-width:     220px;
   --bottom-nav-height: calc(64px + env(safe-area-inset-bottom));
 }
@@ -45,6 +50,9 @@
     --primary:          #22c55e;
     --primary-pressed:  #16a34a;
     --primary-light-bg: #052e16;
+    --primary-text: #4ade80;
+    --danger-text:  #f87171;
+    --slip-tear:    #45454d;
   }
 }
 
@@ -314,4 +322,80 @@ input[type='number']::-webkit-outer-spin-button {
 /* ─── AI chat shell ───────────────────────────────────────────────────────── */
 .ai-chat-shell {
   height: calc(100dvh - var(--bottom-nav-height));
+}
+
+/* ─── Pay slip (Home) ─────────────────────────────────────────────────────── */
+.slip {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+/* The tear line between today's number and the sum, with a notch at each edge */
+.slip-tear {
+  position: relative;
+  height: 0;
+  margin: 0 12px;
+  border-top: 2px dashed var(--slip-tear);
+}
+.slip-tear::before,
+.slip-tear::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid;
+  transform: rotate(-45deg);
+}
+.slip-tear::before { left: -22px;  border-color: transparent var(--border) var(--border) transparent; }
+.slip-tear::after  { right: -22px; border-color: var(--border) transparent transparent var(--border); }
+
+.slip-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  text-decoration: none;
+}
+.slip-line:hover span:first-child span:first-child { color: var(--primary-text); }
+
+.slip-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--primary-light-bg);
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ─── Log button: docked in the middle of the bottom bar on mobile ────────── */
+.fab-wrap {
+  position: fixed;
+  z-index: 59;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 6px);
+  align-items: center;
+}
+@media (min-width: 768px) {
+  .fab-wrap {
+    left: auto;
+    right: 24px;
+    transform: none;
+    bottom: 24px;
+    align-items: flex-end;
+  }
 }

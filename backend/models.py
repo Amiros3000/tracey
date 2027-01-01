@@ -567,3 +567,19 @@ class GoalResponse(BaseModel):
     target_date: Optional[str]
     linked_account_id: Optional[int]
     created_at: str
+
+
+class GoalPlanItem(BaseModel):
+    id: int
+    name: str
+    target_date: Optional[str]
+    remaining: float              # still needed right now
+    cycles_left: Optional[int]    # pay cycles until target_date (None = no date)
+    reserve: float                # planned amount for this cycle (0 without a date)
+    contributed: float            # added to the goal so far this cycle
+    set_aside: float              # what this goal holds back from spending this cycle
+
+
+class GoalPlanResponse(BaseModel):
+    total_set_aside: float
+    goals: list[GoalPlanItem]

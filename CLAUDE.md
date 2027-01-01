@@ -33,8 +33,8 @@ tracey/
 
 ### Main navigation
 Sidebar (desktop): Home, Accounts, Spending, Bills, Rewards, Goals, Calendar + Settings at bottom
-Bottom nav (mobile): Home, Accounts, Spending, Bills, Rewards, Goals (6 items — no Settings, no Calendar)
-Settings on mobile: gear icon in dashboard header (top right, mobile only)
+Bottom nav (mobile): Home, Spending, [log button], Bills, Goals — the FAB is docked in the middle slot
+Settings on mobile: icon in Home header (top right). Settings page starts with a mobile-only list linking Accounts, Loans, Rewards, Calendar
 
 | Label     | Route        | File                        |
 |-----------|--------------|------------------------------|
@@ -70,7 +70,8 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 - JWT auth: 15min access tokens, 7-day refresh tokens stored hashed in DB
 - All route handlers are `def` (not `async def`) — avoids SQLCipher thread mismatch
 - Import is CSV only, parsed in the browser (PapaParse) and saved via POST /expenses/batch. PDF import and all AI routes were removed (no OpenRouter/Anthropic calls anywhere).
-- Safe-to-spend = (income − spent − upcoming_bills_this_cycle − savings_target) ÷ days remaining. Shows breakdown line "X bills · Y savings reserved" when deductions are active.
+- Daily number ("Yours to spend today") = (income − spent − upcoming_bills_this_cycle − set_aside) ÷ days remaining, where set_aside = goals plan total + manual savings_target. The UI label avoids "Safe to spend" (possible US trademark).
+- Goals plan: GET /goals/plan?cycle_start&cycle_end. Per goal with a target_date: reserve = (target − amount at cycle start) ÷ pay cycles left; set_aside = max(reserve, added this cycle). Goals without a date only hold back what was actually added. `goal_contributions` table records every change to current_amount (written by PATCH /goals/{id}) so adding funds mid-cycle does not free the money again.
 - Savings target: stored as `savings_target` key in settings table, returned by GET /income/settings, updated via PUT /income/settings/savings_target
 - Streak tracking: GET /expenses/streak counts consecutive days using DATE(created_at) — NOT the expense date field, so CSV imports don't inflate the streak. POST /expenses/check-in keeps streak alive on zero-expense days.
 - Reward tracking estimated from spend + known rates
@@ -79,7 +80,9 @@ Settings on mobile: gear icon in dashboard header (top right, mobile only)
 ## Key decisions — Frontend
 - Log page: mobile scrolls naturally (no fixed height), desktop two-column fixed height. Date navigation (← day →), tap date label to open native date picker (showPicker()), category grid (4-col emoji grid), two-column desktop layout.
 - Amount input: monospace, inputMode="none" on mobile (prevents device keyboard), inputMode="decimal" on desktop; numpad handles mobile, keyboard handles desktop
-- Dashboard: two-column desktop layout (left: safe-to-spend + this cycle + recent; right: net worth + check-in); streak counter in header (🔥 = logged today, 💤 = at risk); gear icon for Settings (mobile only). Safe-to-spend card shows deduction breakdown when upcoming bills or savings target > 0.
+- Home (dashboard) is "the pay slip": a `.slip` card whose top tear-off shows today's number, then a dashed tear line, then the sum (Paycheque, Spent so far, Bills still due, Set aside for goals → Left to spend ÷ days). Each line links to its page. Short state shows $0.00 in red and "Short by". Recent list below (beside it on desktop). No net worth, streak or check-in on Home. Saved cycle_start_date is rolled forward to the cycle containing today with `currentCycleStart()` (lib/utils.ts).
+- Text colours: use `--primary-text` / `--danger-text` for green/red text (brand green fails contrast on white); `--primary` stays for fills.
+- Design work follows `.claude/skills/design-first/SKILL.md`. Mockup of Home: https://claude.ai/artifact/LnmQkesP6vf2rfNGkqu6YW
 - Import: CSV file stored in state (not ref) to survive re-renders. Dates normalized from MM/DD/YYYY → YYYY-MM-DD. Inline error messages (no alerts).
 - Page first-time tips: useTip() hook (lib/tips.ts), localStorage key per page, dismissible × banner on Accounts, Spending, Bills, Rewards
 - PIN login: tab switcher on login page; defaults to PIN tab if localStorage.tracey_has_pin is set
@@ -98,7 +101,7 @@ expenses: list, summary, create, batch, streak, check-in, /{id} CRUD
 income: list, summary, create, sources, settings (pay_cycle/cycle_start_date/savings_target), /{id} CRUD
 recurring: CRUD, upcoming (supports end_date param), summary, mark-paid
 rewards: CRUD, estimate, summary
-goals: list, create, /{id} PATCH, /{id} DELETE
+goals: list, plan, create, /{id} PATCH, /{id} DELETE
 
 ## Commands
 Backend:  cd backend && source venv/bin/activate && uvicorn main:app --reload --port 8000
@@ -151,11 +154,12 @@ Backend  → Hetzner VPS (5.161.70.14), user: amir, PM2 process: tracey-api
 
 - Phase 6 (in progress) Rework: simpler, algorithm-driven, no AI
   - Done: removed all AI features (insights, day-insight, chat, rewards lookup) and PDF import
-  - Next: goals drive safe-to-spend (per-cycle reserve from target amount/date), rule-based insights, simpler navigation
+  - Done: goals drive the daily number (GET /goals/plan), Home redesigned as the pay slip, mobile bottom bar cut to 4 tabs + log button
+  - Next: rule-based insights, category budgets (undecided), faster logging, app icon
 
 ## Known gaps / next ideas
-- Goals are not connected to safe-to-spend (manual savings_target only)
+- Spending page still uses the raw saved cycle_start_date (no roll-forward like Home)
+- Streak and check-in routes still exist but nothing on Home uses them
 - Rewards profiles: rates entered by hand (no lookup)
 - `/loans` page is hidden (no nav link) — could surface from Accounts page
-- Safe-to-spend `isOverBudget` only checks spent > income, doesn't account for bills/savings reservations tipping safePerDay to 0
 - Onboarding can't be re-triggered from settings

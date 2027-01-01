@@ -194,6 +194,17 @@ CREATE TABLE IF NOT EXISTS savings_goals (
     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Every change to a goal's current_amount, so the per-cycle reserve can tell
+-- what the goal held at the start of a pay cycle.
+CREATE TABLE IF NOT EXISTS goal_contributions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal_id    INTEGER NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
+    amount     REAL    NOT NULL,   -- positive = added, negative = taken out
+    date       TEXT    NOT NULL,   -- ISO-8601 YYYY-MM-DD
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Generic key/value settings store.
 -- Stores: pay_cycle, cycle_start_date, and any future user preferences.
 -- value is always a JSON-compatible string ("biweekly", "2024-01-01", etc.)
