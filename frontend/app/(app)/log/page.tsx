@@ -29,6 +29,43 @@ const INCOME_TYPES = [
 interface Account      { id: number; name: string; type: string }
 interface LogEntry     { id: number; amount: number; category: string; note: string | null }
 interface IncomeSource { source: string; income_type: string; count: number }
+interface PastExpense  { id: number; amount: number; category: string; note: string | null }
+interface QuickItem    { key: string; label: string; amount: number; category: string; note: string }
+interface SavedEntry   { id: number; kind: 'expense' | 'income'; amount: number; label: string }
+
+/** Most-used categories first, from the user's own recent expenses. */
+function rankCategories(past: PastExpense[]) {
+  const counts: Record<string, number> = {}
+  past.forEach(e => { counts[e.category] = (counts[e.category] || 0) + 1 })
+  return [...CATEGORIES].sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0))
+}
+
+/**
+ * Purchases the user repeats: same note and category at least twice in their
+ * recent expenses. The amount offered is the one they paid most often.
+ */
+function findRepeats(past: PastExpense[]): QuickItem[] {
+  const groups: Record<string, { count: number; amounts: Record<string, number>; first: PastExpense }> = {}
+  past.forEach(e => {   // newest first, so `first` is the most recent one
+    const note = (e.note || '').trim()
+    const key  = `${note.toLowerCase()}|${e.category}`
+    const g = groups[key] || (groups[key] = { count: 0, amounts: {}, first: e })
+    g.count++
+    const a = e.amount.toFixed(2)
+    g.amounts[a] = (g.amounts[a] || 0) + 1
+  })
+  return Object.entries(groups)
+    .filter(([, g]) => g.count >= 2)
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 4)
+    .map(([key, g]) => {
+      const usual = Object.entries(g.amounts).sort((a, b) => b[1] - a[1])[0]
+      // Fall back to the latest amount when no amount repeats
+      const amount = usual[1] > 1 ? parseFloat(usual[0]) : g.first.amount
+      const note = (g.first.note || '').trim()
+      return { key, label: note || g.first.category.replace(/^\S+\s/, ''), amount, category: g.first.category, note }
+    })
+}
 
 function getDateLabel(dateStr: string): string {
   const t = today()
@@ -58,12 +95,19 @@ function LogPageInner() {
     typeof window !== 'undefined' ? localStorage.getItem('last_category') || CATEGORIES[0].key : CATEGORIES[0].key
   )
   const [note, setNote]                 = useState('')
-  const [accountId, setAccountId]       = useState<number | null>(null)
+  const [accountId, setAccountId]       = useState<number | null>(() => {
+    const saved = typeof window !== 'undefined' ? parseInt(localStorage.getItem('last_account') || '') : NaN
+    return Number.isNaN(saved) ? null : saved
+  })
   const [accounts, setAccounts]         = useState<Account[]>([])
   const [source, setSource]             = useState('')
   const [incomeType, setIncomeType]     = useState('employment')
   const [saving, setSaving]             = useState(false)
-  const [success, setSuccess]           = useState(false)
+  const [savedTick, setSavedTick]       = useState(0)               // bumps after every save or undo
+  const [lastSaved, setLastSaved]       = useState<SavedEntry | null>(null)
+  const [past, setPast]                 = useState<PastExpense[]>([])
+  const [showAllCats, setShowAllCats]   = useState(false)
+  const [showDetails, setShowDetails]   = useState(false)
   const [error, setError]               = useState('')
   const [dayEntries, setDayEntries]     = useState<LogEntry[]>([])
   const [isDesktop, setIsDesktop]       = useState(false)
@@ -88,6 +132,23 @@ function LogPageInner() {
     api.get<IncomeSource[]>('/income/sources').then(setIncomeSources).catch(() => {})
   }, [])
 
+  // Recent history drives the repeat buttons and the category order
+  useEffect(() => {
+    api.get<PastExpense[]>('/expenses?limit=100').then(setPast).catch(() => {})
+  }, [savedTick])
+
+  // Forget a remembered account that no longer exists
+  useEffect(() => {
+    if (accountId && accounts.length > 0 && !accounts.some(a => a.id === accountId)) setAccountId(null)
+  }, [accounts, accountId])
+
+  // The "Saved · Undo" bar clears itself
+  useEffect(() => {
+    if (!lastSaved) return
+    const t = setTimeout(() => setLastSaved(null), 6000)
+    return () => clearTimeout(t)
+  }, [lastSaved])
+
   // Refresh day entries + running totals after each save
   useEffect(() => {
     api.get<LogEntry[]>(`/expenses?start_date=${selectedDate}&end_date=${selectedDate}&limit=20`)
@@ -101,7 +162,7 @@ function LogPageInner() {
       if (expR.status === 'fulfilled') setTodayExpTotal(expR.value.total)
       if (incR.status === 'fulfilled') setTodayIncTotal(incR.value.total)
     })
-  }, [selectedDate, success])
+  }, [selectedDate, savedTick])
 
   function prevDay() { setSelectedDate(d => offsetDate(d, -1)) }
   function nextDay() {
@@ -130,18 +191,23 @@ function LogPageInner() {
   async function handleSubmit() {
     const parsed = parseFloat(amount)
     if (!parsed || parsed <= 0) { setError('Enter an amount'); return }
+    if (saving) return
     setSaving(true); setError('')
     try {
+      let saved: SavedEntry
       if (logType === 'expense') {
-        await api.post('/expenses', {
+        const created = await api.post<{ id: number }>('/expenses', {
           amount: parsed, category,
           note: note.trim() || undefined,
           date: selectedDate,
           account_id: accountId || undefined,
         })
         localStorage.setItem('last_category', category)
+        if (accountId) localStorage.setItem('last_account', String(accountId))
+        else localStorage.removeItem('last_account')
+        saved = { id: created.id, kind: 'expense', amount: parsed, label: note.trim() || category.replace(/^\S+\s/, '') }
       } else {
-        await api.post('/income', {
+        const created = await api.post<{ id: number }>('/income', {
           amount: parsed,
           source: source.trim() || 'Income',
           income_type: incomeType,
@@ -150,9 +216,12 @@ function LogPageInner() {
         })
         // Refresh sources list after new income logged
         api.get<IncomeSource[]>('/income/sources').then(setIncomeSources).catch(() => {})
+        saved = { id: created.id, kind: 'income', amount: parsed, label: source.trim() || 'Income' }
       }
-      setSuccess(true)
-      setTimeout(() => { setAmount(''); setNote(''); setSource(''); setSuccess(false) }, 900)
+      // Ready for the next entry straight away; the bar offers Undo
+      setAmount(''); setNote(''); setSource('')
+      setLastSaved(saved)
+      setSavedTick(t => t + 1)
     } catch {
       setError('Failed to save. Try again.')
     } finally {
@@ -160,11 +229,46 @@ function LogPageInner() {
     }
   }
 
+  async function handleUndo() {
+    if (!lastSaved) return
+    const entry = lastSaved
+    setLastSaved(null)
+    try {
+      await api.delete(`/${entry.kind === 'expense' ? 'expenses' : 'income'}/${entry.id}`)
+      setSavedTick(t => t + 1)
+    } catch {
+      setError('Could not undo. Delete it from the list instead.')
+    }
+  }
+
+  function useQuick(q: QuickItem) {
+    setLogType('expense')
+    setAmount(q.amount.toFixed(2))
+    setCategory(q.category)
+    setNote(q.note)
+    setError('')
+  }
+
+  function submitOnEnter(e: React.KeyboardEvent) {
+    if (e.key === 'Enter') { e.preventDefault(); handleSubmit() }
+  }
+
   async function handleDelete(id: number) {
     if (!confirm('Delete this entry?')) return
     await api.delete(`/expenses/${id}`).catch(() => {})
     setDayEntries(prev => prev.filter(e => e.id !== id))
+    setSavedTick(t => t + 1)
   }
+
+  const rankedCats  = rankCategories(past)
+  const quickItems  = findRepeats(past)
+  // On mobile show one row: the four most-used, always including the selected one
+  const topCats     = rankedCats.slice(0, 4)
+  if (!topCats.some(c => c.key === category)) {
+    const selected = CATEGORIES.find(c => c.key === category)
+    if (selected) topCats[3] = selected
+  }
+  const shownCats   = isDesktop || showAllCats ? rankedCats : topCats
 
   const isToday        = selectedDate === today()
   const accentColor    = logType === 'income' ? 'var(--success)' : 'var(--primary)'
@@ -178,7 +282,7 @@ function LogPageInner() {
         <button key={i}
           onClick={() => key === '⌫' ? setAmount(p => p.slice(0, -1)) : tapDigit(key)}
           style={{
-            height: 56, borderRadius: 14, border: 'none', cursor: 'pointer',
+            height: isDesktop ? 56 : 50, borderRadius: 14, border: 'none', cursor: 'pointer',
             backgroundColor: key === '⌫' ? 'var(--surface)' : 'var(--card)',
             color: key === '⌫' ? 'var(--text-secondary)' : 'var(--text-primary)',
             fontSize: key === '⌫' ? 20 : 22, fontWeight: 700,
@@ -198,7 +302,7 @@ function LogPageInner() {
     <div>
       {logType === 'expense' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-          {CATEGORIES.map(cat => {
+          {shownCats.map(cat => {
             const active = category === cat.key
             return (
               <button key={cat.key} onClick={() => setCategory(cat.key)} style={{
@@ -215,6 +319,14 @@ function LogPageInner() {
               </button>
             )
           })}
+          {!isDesktop && (
+            <button onClick={() => setShowAllCats(v => !v)} style={{
+              gridColumn: '1 / -1', minHeight: 32, border: 'none', background: 'none', cursor: 'pointer',
+              fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'Nunito, sans-serif',
+            }}>
+              {showAllCats ? 'Show fewer' : 'All categories'}
+            </button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -273,6 +385,76 @@ function LogPageInner() {
     </div>
   )
 
+  const DayEntries = dayEntries.length > 0 ? (
+              <div>
+                <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
+                  {getDateLabel(selectedDate)} · {dayEntries.length} logged
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {dayEntries.slice(0, isDesktop ? 6 : 3).map(e => (
+                    <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', backgroundColor: 'var(--surface)', borderRadius: 10, gap: 8 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.category}</span>
+                      <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)', flexShrink: 0 }}>−{formatCAD(e.amount)}</span>
+                      <button
+                        onClick={() => handleDelete(e.id)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--border)', fontSize: 14, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}
+                        title="Delete"
+                      >×</button>
+                    </div>
+                  ))}
+                  {dayEntries.length > (isDesktop ? 6 : 3) && (
+                    <p style={{ fontSize: 11, color: 'var(--text-secondary)', textAlign: 'center', padding: '2px 0' }}>+{dayEntries.length - (isDesktop ? 6 : 3)} more</p>
+                  )}
+                </div>
+              </div>
+            ) : null
+
+  const Details = (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note…" onKeyDown={submitOnEnter} style={{ flex: '1 1 120px', minWidth: 0, fontSize: 14 }} />
+              {logType === 'expense' && accounts.length > 0 && (
+                <select value={accountId ?? ''} onChange={e => setAccountId(e.target.value ? parseInt(e.target.value) : null)} style={{ flex: '1 1 110px', minWidth: 0, fontSize: 14 }}>
+                  <option value="">Account</option>
+                  {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
+            </div>
+  )
+
+  /* One tap fills in a purchase the user makes often */
+  const QuickRow = logType === 'expense' && quickItems.length > 0 ? (
+    <div aria-label="Log again" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px', scrollbarWidth: 'none' }}>
+      {quickItems.map(q => (
+        <button key={q.key} onClick={() => useQuick(q)} style={{
+          display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0,
+          minHeight: 44, padding: '0 14px', borderRadius: 12, cursor: 'pointer',
+          border: '1px solid var(--border)', backgroundColor: 'var(--card)', fontFamily: 'Nunito, sans-serif',
+        }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.label}</span>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>{q.amount.toFixed(2)}</span>
+        </button>
+      ))}
+    </div>
+  ) : null
+
+  const SavedBar = lastSaved ? (
+    <div role="status" className="log-success" style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      minHeight: 44, padding: '0 6px 0 14px', borderRadius: 12,
+      backgroundColor: 'var(--primary-light-bg)', border: '1px solid var(--border)',
+      // On mobile it floats over the date bar so the Save button never moves
+      ...(isDesktop ? {} : { position: 'fixed' as const, top: 8, left: 16, right: 16, zIndex: 40 }),
+    }}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        Saved {formatCAD(lastSaved.amount)} · {lastSaved.label}
+      </span>
+      <button onClick={handleUndo} style={{
+        minHeight: 36, padding: '0 12px', border: 'none', background: 'none', cursor: 'pointer', flexShrink: 0,
+        fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', textDecoration: 'underline', fontFamily: 'Nunito, sans-serif',
+      }}>Undo</button>
+    </div>
+  ) : null
+
   return (
     <>
       <style>{`
@@ -326,10 +508,10 @@ function LogPageInner() {
         <div style={{ flex: 1, overflowY: isDesktop ? 'auto' : 'visible', display: isDesktop ? 'grid' : 'flex', gridTemplateColumns: isDesktop ? '1fr 1fr' : undefined, flexDirection: isDesktop ? undefined : 'column', gap: 0 }}>
 
           {/* LEFT / TOP: amount + context */}
-          <div style={{ padding: isDesktop ? '28px 32px' : '20px 16px', borderRight: isDesktop ? '1px solid var(--border)' : 'none', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: isDesktop ? '28px 32px' : '12px 16px 0', borderRight: isDesktop ? '1px solid var(--border)' : 'none', display: 'flex', flexDirection: 'column' }}>
 
             {/* Type toggle */}
-            <div style={{ display: 'flex', backgroundColor: 'var(--surface)', borderRadius: 12, padding: 3, marginBottom: 20 }}>
+            <div style={{ display: 'flex', backgroundColor: 'var(--surface)', borderRadius: 12, padding: 3, marginBottom: isDesktop ? 20 : 12 }}>
               {(['expense', 'income'] as const).map(t => (
                 <button key={t} onClick={() => { setLogType(t); setError('') }} style={{
                   flex: 1, padding: '10px 0', borderRadius: 10, border: 'none', cursor: 'pointer',
@@ -348,8 +530,8 @@ function LogPageInner() {
             <div
               style={{
                 flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                backgroundColor: 'var(--surface)', borderRadius: 20, padding: '20px', marginBottom: 16,
-                cursor: 'text', minHeight: isDesktop ? 140 : 100, overflow: 'hidden',
+                backgroundColor: 'var(--surface)', borderRadius: 20, padding: isDesktop ? 20 : '14px 20px', marginBottom: isDesktop ? 16 : 0,
+                cursor: 'text', minHeight: isDesktop ? 140 : 84, overflow: 'hidden',
               }}
               onClick={() => amountInputRef.current?.focus()}
             >
@@ -365,6 +547,7 @@ function LogPageInner() {
                   inputMode={isDesktop ? 'decimal' : 'none'}
                   value={amount}
                   onChange={handleKeyboardAmount}
+                  onKeyDown={submitOnEnter}
                   placeholder="0.00"
                   className="mono"
                   style={{
@@ -378,7 +561,7 @@ function LogPageInner() {
               </div>
 
               {/* Running total for today */}
-              {isToday && !success && (todayExpTotal > 0 || todayIncTotal > 0) && (
+              {isToday && (todayExpTotal > 0 || todayIncTotal > 0) && (
                 <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 8, textAlign: 'center' }}>
                   Today:{' '}
                   {todayExpTotal > 0 && <span style={{ color: 'var(--danger)' }}>−{formatCAD(todayExpTotal)}</span>}
@@ -390,74 +573,49 @@ function LogPageInner() {
               {isDesktop && !amount && (
                 <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 8 }}>Click to type, or use the numpad →</p>
               )}
-              {success && (
-                <div className="log-success" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', backgroundColor: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                      <path d="M2 6l3 3 5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--success)' }}>Saved!</span>
-                </div>
-              )}
               {error && <p style={{ fontSize: 13, color: 'var(--danger)', fontWeight: 600, marginTop: 8 }}>{error}</p>}
             </div>
 
-            {/* Day entries with delete */}
-            {dayEntries.length > 0 && (
-              <div>
-                <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-                  {getDateLabel(selectedDate)} · {dayEntries.length} logged
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {dayEntries.slice(0, isDesktop ? 6 : 3).map(e => (
-                    <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', backgroundColor: 'var(--surface)', borderRadius: 10, gap: 8 }}>
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.category}</span>
-                      <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)', flexShrink: 0 }}>−{formatCAD(e.amount)}</span>
-                      <button
-                        onClick={() => handleDelete(e.id)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--border)', fontSize: 14, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}
-                        title="Delete"
-                      >×</button>
-                    </div>
-                  ))}
-                  {dayEntries.length > (isDesktop ? 6 : 3) && (
-                    <p style={{ fontSize: 11, color: 'var(--text-secondary)', textAlign: 'center', padding: '2px 0' }}>+{dayEntries.length - (isDesktop ? 6 : 3)} more</p>
-                  )}
-                </div>
-              </div>
-            )}
+            {isDesktop && DayEntries}
           </div>
 
           {/* RIGHT / BOTTOM: controls */}
-          <div style={{ padding: isDesktop ? '28px 32px' : '16px 16px 32px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ padding: isDesktop ? '28px 32px' : '12px 16px 32px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {SavedBar}
+            {QuickRow}
             {CategoryGrid}
 
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note…" style={{ flex: '1 1 120px', minWidth: 0, fontSize: 14 }} />
-              {logType === 'expense' && accounts.length > 0 && (
-                <select value={accountId ?? ''} onChange={e => setAccountId(e.target.value ? parseInt(e.target.value) : null)} style={{ flex: '1 1 110px', minWidth: 0, fontSize: 14 }}>
-                  <option value="">Account</option>
-                  {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                </select>
-              )}
-            </div>
+            {isDesktop && Details}
 
             {NumPad}
 
             <button
               className="btn-primary"
               onClick={handleSubmit}
-              disabled={saving || !amount || success}
+              disabled={saving || !amount}
               style={{
-                opacity: (!amount || saving || success) ? 0.55 : 1,
+                opacity: (!amount || saving) ? 0.55 : 1,
                 fontSize: 16, fontWeight: 800,
                 backgroundColor: logType === 'income' ? 'var(--success)' : accentColor,
                 borderRadius: 14, minHeight: 52,
               }}
             >
-              {saving ? 'Saving…' : success ? '✓ Saved!' : amount ? `Save ${formatCAD(parseFloat(amount) || 0)}` : 'Save'}
+              {saving ? 'Saving…' : amount ? `Save ${formatCAD(parseFloat(amount) || 0)}` : 'Save'}
             </button>
+
+            {!isDesktop && (
+              <>
+                {showDetails || note || accountId ? Details : (
+                  <button onClick={() => setShowDetails(true)} style={{
+                    minHeight: 44, border: 'none', background: 'none', cursor: 'pointer',
+                    fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'Nunito, sans-serif',
+                  }}>
+                    Add a note{logType === 'expense' && accounts.length > 0 ? ' or account' : ''}
+                  </button>
+                )}
+                {DayEntries}
+              </>
+            )}
           </div>
         </div>
       </div>

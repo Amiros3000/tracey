@@ -59,11 +59,9 @@ Settings on mobile: icon in Home header (top right). Settings page starts with a
 - `/verify-email` — Email verification landing
 - `/privacy`, `/terms` — Static pages
 
-### FAB (floating action button)
-3 options with spring pop-in (staggered bottom-to-top) / pop-out (top-to-bottom) animation:
-- Expense → /log?type=expense
-- Income → /log?type=income
-- Import statement → /accounts?import=1
+### Log button (FAB)
+One tap opens /log?type=expense (no menu). Docked in the middle of the mobile bottom bar; bottom-right on desktop.
+Income is the toggle at the top of the log screen. Statement import lives on the Accounts page.
 
 ## Key decisions — Backend
 - SQLite with SQLCipher (encrypted at rest), check_same_thread=False on connection
@@ -78,7 +76,10 @@ Settings on mobile: icon in Home header (top right). Settings page starts with a
 - CORS: `ALLOWED_ORIGINS` env var + `allow_origin_regex` for all `*.vercel.app`
 
 ## Key decisions — Frontend
-- Log page: mobile scrolls naturally (no fixed height), desktop two-column fixed height. Date navigation (← day →), tap date label to open native date picker (showPicker()), category grid (4-col emoji grid), two-column desktop layout.
+- Log page: built so a purchase fits on one phone screen without scrolling. Mobile order: type toggle, amount, "log again" buttons, category row, numpad, Save, then note/account (collapsed) and the day's entries. Desktop keeps two columns. Date navigation (← day →), tap date label to open native date picker (showPicker()).
+  - "Log again" buttons: purchases with the same note + category at least twice in the last 100 expenses; tapping fills amount (the one paid most often), category and note.
+  - Categories are ordered by how often the user uses them; mobile shows the top four (always including the selected one) with an "All categories" toggle.
+  - Save clears the form at once and shows a "Saved · Undo" bar for 6 seconds (Undo deletes the entry). Enter saves on desktop. Last category and last account are remembered in localStorage.
 - Amount input: monospace, inputMode="none" on mobile (prevents device keyboard), inputMode="decimal" on desktop; numpad handles mobile, keyboard handles desktop
 - Home (dashboard) is "the pay slip": a `.slip` card whose top tear-off shows today's number, then a dashed tear line, then the sum (Paycheque, Spent so far, Bills still due, Set aside for goals → Left to spend ÷ days). Each line links to its page. Short state shows $0.00 in red and "Short by". Recent list below (beside it on desktop). No net worth, streak or check-in on Home. Saved cycle_start_date is rolled forward to the cycle containing today with `currentCycleStart()` (lib/utils.ts).
 - Text colours: use `--primary-text` / `--danger-text` for green/red text (brand green fails contrast on white); `--primary` stays for fills.
@@ -155,7 +156,8 @@ Backend  → Hetzner VPS (5.161.70.14), user: amir, PM2 process: tracey-api
 - Phase 6 (in progress) Rework: simpler, algorithm-driven, no AI
   - Done: removed all AI features (insights, day-insight, chat, rewards lookup) and PDF import
   - Done: goals drive the daily number (GET /goals/plan), Home redesigned as the pay slip, mobile bottom bar cut to 4 tabs + log button
-  - Next: rule-based insights, category budgets (undecided), faster logging, app icon
+  - Done: new logo and name (Tracey), Spending page cycle fix, faster logging
+  - Next: rule-based insights, category budgets (undecided)
 
 ## Known gaps / next ideas
 - Streak and check-in routes still exist but nothing on Home uses them
