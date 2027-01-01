@@ -94,6 +94,28 @@ export function getCycleEndDate(startDate: string, cycle: PayCycle): string {
   return end.toISOString().split('T')[0]
 }
 
+/** First day of the cycle that follows the one starting on `start`. */
+export function nextCycleStart(start: string, cycle: PayCycle): string {
+  const next = new Date(getCycleEndDate(start, cycle) + 'T00:00:00')
+  next.setDate(next.getDate() + 1)
+  return next.toISOString().split('T')[0]
+}
+
+/** First day of the cycle that comes before the one starting on `start`. */
+export function prevCycleStart(start: string, cycle: PayCycle): string {
+  const d = new Date(start + 'T00:00:00')
+  switch (cycle) {
+    case 'weekly':      d.setDate(d.getDate() - 7); break
+    case 'semimonthly':
+      if (d.getDate() > 15) d.setDate(1)
+      else { d.setMonth(d.getMonth() - 1); d.setDate(16) }
+      break
+    case 'monthly':     d.setMonth(d.getMonth() - 1); break
+    default:            d.setDate(d.getDate() - 14)
+  }
+  return d.toISOString().split('T')[0]
+}
+
 /**
  * The saved cycle start is only the first payday the user entered. Step it
  * forward one cycle at a time until the cycle that contains today.
@@ -104,9 +126,7 @@ export function currentCycleStart(savedStart: string, cycle: PayCycle): string {
   for (let i = 0; i < 1000; i++) {
     const end = getCycleEndDate(start, cycle)
     if (end >= now || end < start) break
-    const next = new Date(end + 'T00:00:00')
-    next.setDate(next.getDate() + 1)
-    start = next.toISOString().split('T')[0]
+    start = nextCycleStart(start, cycle)
   }
   return start
 }

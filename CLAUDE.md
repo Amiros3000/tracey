@@ -91,7 +91,7 @@ Settings on mobile: icon in Home header (top right). Settings page starts with a
 - Safe area: `--bottom-nav-height: calc(64px + env(safe-area-inset-bottom))` — accounts for iPhone home bar
 - Auth context: exposes `refreshUser()` to re-fetch /auth/me after profile changes
 - DateButton component (`components/DateButton.tsx`): custom styled date field used everywhere instead of raw `type="date"`. Full-size transparent input overlays the button so iOS Safari taps work without showPicker(). Used in: goals modal, settings pay cycle, recurring next date, onboarding, spending custom range.
-- Spending page: cycle navigation arrows (← current cycle →) instead of raw date inputs. "Custom" toggle reveals DateButton fields. Cycle offset tracked as integer (0 = current, -1 = previous, etc.).
+- Spending page: cycle navigation arrows (← current cycle →) instead of raw date inputs. Starts from `currentCycleStart()` and steps with `prevCycleStart()`/`nextCycleStart()` (lib/utils.ts), the same cycle maths Home uses. "Custom" toggle reveals DateButton fields. Cycle offset tracked as integer (0 = current, -1 = previous, etc.).
 - Goals page: card layout — name + pencil edit icon / progress bar (grey→amber→green) / amounts + Add button. Edit modal contains delete. Add funds modal is a large centered number input.
 
 ## Current backend routes
@@ -158,7 +158,6 @@ Backend  → Hetzner VPS (5.161.70.14), user: amir, PM2 process: tracey-api
   - Next: rule-based insights, category budgets (undecided), faster logging, app icon
 
 ## Known gaps / next ideas
-- Spending page still uses the raw saved cycle_start_date (no roll-forward like Home)
 - Streak and check-in routes still exist but nothing on Home uses them
 - Rewards profiles: rates entered by hand (no lookup)
 - `/loans` page is hidden (no nav link) — could surface from Accounts page

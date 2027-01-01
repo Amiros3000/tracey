@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { api } from '@/lib/api'
-import { formatCAD, getCycleEndDate, today } from '@/lib/utils'
+import { formatCAD, getCycleEndDate, currentCycleStart, nextCycleStart, prevCycleStart, today } from '@/lib/utils'
 import { useTip } from '@/lib/tips'
 
 interface Summary {
@@ -35,27 +35,6 @@ interface Settings {
 
 type PayCycle = 'weekly' | 'biweekly' | 'semimonthly' | 'monthly'
 
-function cycleLengthDays(cycle: PayCycle): number {
-  return cycle === 'weekly' ? 7 : cycle === 'biweekly' ? 14 : cycle === 'semimonthly' ? 15 : 30
-}
-
-function shiftCycle(start: string, cycle: PayCycle, direction: -1 | 1): string {
-  const d = new Date(start + 'T00:00:00')
-  if (cycle === 'semimonthly') {
-    if (direction === -1) {
-      if (d.getDate() > 15) { d.setDate(1) }
-      else { d.setMonth(d.getMonth() - 1); d.setDate(16) }
-    } else {
-      if (d.getDate() <= 15) { d.setDate(16) }
-      else { d.setMonth(d.getMonth() + 1); d.setDate(1) }
-    }
-  } else {
-    const days = cycleLengthDays(cycle)
-    d.setDate(d.getDate() + direction * days)
-  }
-  return d.toISOString().split('T')[0]
-}
-
 function fmt(dateStr: string): string {
   return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
 }
@@ -76,7 +55,10 @@ export default function OverviewPage() {
   useEffect(() => {
     api.get<Settings>('/income/settings').then(s => {
       setSettings(s)
-      const start = s.cycle_start_date || today()
+      // The saved date is the first payday entered; roll it forward to the cycle that contains today.
+      const start = s.cycle_start_date
+        ? currentCycleStart(s.cycle_start_date, s.pay_cycle as PayCycle)
+        : today()
       setBaseStart(start)
       const end = getCycleEndDate(start, s.pay_cycle as PayCycle)
       setStartDate(start)
@@ -90,7 +72,7 @@ export default function OverviewPage() {
     const cycle = settings.pay_cycle as PayCycle
     let start = baseStart
     for (let i = 0; i < Math.abs(cycleOffset); i++) {
-      start = shiftCycle(start, cycle, cycleOffset < 0 ? -1 : 1)
+      start = cycleOffset < 0 ? prevCycleStart(start, cycle) : nextCycleStart(start, cycle)
     }
     setStartDate(start)
     setEndDate(getCycleEndDate(start, cycle))
